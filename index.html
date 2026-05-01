@@ -1,0 +1,6669 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Трансформируя себя — трансформируй других. Физикл</title>
+  <meta name="description" content="Физикл. Твоя трансформация становится импульсом для других." />
+  <style>
+    :root {
+      --accent: #ffd48a;
+      --text: #f5f5f7;
+      --muted: rgba(245, 245, 247, 0.65);
+      --panel-bg: rgba(15, 16, 28, 0.62);
+      --panel-border: rgba(255, 255, 255, 0.08);
+      --btn-bg: rgba(255, 255, 255, 0.06);
+      --btn-bg-hover: rgba(255, 255, 255, 0.12);
+      --btn-bg-active: rgba(255, 212, 138, 0.18);
+      --btn-border-active: rgba(255, 212, 138, 0.5);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #05060d;
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    canvas#stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas#stage.grabbing { cursor: grabbing; }
+
+    /* --- Top-right controls --- */
+    .top-right {
+      position: fixed;
+      top: 22px;
+      right: 22px;
+      display: flex;
+      gap: 10px;
+      z-index: 10;
+    }
+    .share-btn {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 10px 16px;
+      font-size: 12.5px;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: inherit;
+    }
+    .share-btn { text-decoration: none; }
+    .share-btn:hover { background: var(--btn-bg-hover); transform: translateY(-1px); }
+
+    .audio-btn {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      width: 38px;
+      height: 38px;
+      font-size: 16px;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: inherit;
+      padding: 0;
+    }
+    .audio-btn:hover { background: var(--btn-bg-hover); transform: translateY(-1px); }
+    .audio-btn.muted { color: rgba(245, 245, 247, 0.45); }
+
+    /* --- Counter + Timer panel --- */
+    .counter {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      z-index: 10;
+      display: flex;
+      align-items: stretch;
+      gap: 14px;
+    }
+    .counter-block {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+    .counter-divider {
+      width: 1px;
+      background: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(255, 212, 138, 0.28) 50%,
+        transparent 100%
+      );
+      flex-shrink: 0;
+    }
+    .counter-label {
+      font-size: 10.5px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .counter-value {
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Timer в галактической стилистике: свечение, тикающий сепаратор */
+    .timer-value {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 2px;
+      margin-top: 2px;
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.3px;
+    }
+    .t-group { display: inline-flex; align-items: baseline; gap: 1px; }
+    .t-num {
+      display: inline-block;
+      min-width: 1.3ch;
+      text-align: center;
+      text-shadow: 0 0 10px rgba(255, 212, 138, 0.35);
+    }
+    .t-unit {
+      font-size: 10px;
+      font-weight: 400;
+      color: var(--muted);
+      margin-left: 1px;
+    }
+    .t-sep {
+      color: rgba(255, 212, 138, 0.45);
+      font-weight: 400;
+      margin: 0 1px;
+      animation: t-twinkle 1.2s ease-in-out infinite;
+    }
+    @keyframes t-twinkle {
+      0%, 100% { opacity: 0.3; }
+      50%      { opacity: 0.95; }
+    }
+    .counter.is-closed .timer-value { color: rgba(245, 245, 247, 0.5); }
+    .counter.is-closed .t-sep { animation: none; opacity: 0.3; }
+
+    /* --- Tooltip --- */
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(8, 10, 20, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text);
+      transform: translate(12px, 12px);
+      z-index: 20;
+      opacity: 0;
+      transition: opacity 0.14s;
+      max-width: 240px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .tooltip.visible { opacity: 1; }
+    .tooltip .name { font-weight: 600; color: var(--accent); margin-bottom: 3px; }
+    .tooltip .meta { color: var(--muted); font-size: 11px; }
+    .tooltip .relation { display: none; }
+
+    /* --- Hint --- */
+    .hint {
+      position: fixed;
+      bottom: 98px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: rgba(245, 245, 247, 0.32);
+      letter-spacing: 0.4px;
+      pointer-events: none;
+      z-index: 9;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 720px) {
+      .counter {
+        bottom: 16px;
+        right: 16px;
+        left: 16px;
+        padding: 8px 12px;
+        gap: 10px;
+        justify-content: space-between;
+      }
+      .counter-value { font-size: 16px; }
+      .timer-value { font-size: 16px; gap: 1px; }
+      .t-unit { font-size: 9px; }
+      .counter-label { font-size: 9.5px; letter-spacing: 0.5px; }
+      .top-right { top: 16px; right: 16px; }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body class="skin-galaxy">
+  <canvas id="stage"></canvas>
+
+  <div class="top-right">
+    <a class="share-btn" id="shareBtn" href="https://potok.fizikl.org/partner_conditions#part1" target="_blank" rel="noopener" title="Пригласить">
+      <span>↗</span><span>Пригласить</span>
+    </a>
+  </div>
+
+  <div class="counter" id="counterPanel">
+    <div class="counter-block">
+      <div class="counter-label" id="timerLabel">До закрытия набора</div>
+      <div class="timer-value" id="timerValue" aria-live="polite">
+        <span class="t-group"><span class="t-num" id="tDays">--</span><span class="t-unit">д</span></span>
+        <span class="t-sep">:</span>
+        <span class="t-group"><span class="t-num" id="tHours">--</span><span class="t-unit">ч</span></span>
+        <span class="t-sep">:</span>
+        <span class="t-group"><span class="t-num" id="tMins">--</span><span class="t-unit">м</span></span>
+        <span class="t-sep">:</span>
+        <span class="t-group"><span class="t-num" id="tSecs">--</span><span class="t-unit">с</span></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tooltip" id="tooltip">
+    <div class="name"></div>
+    <div class="meta"></div>
+    <div class="relation"></div>
+  </div>
+
+  <div class="hint">Колесо мыши — зум. Потяни — панорамирование.</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/d3-hierarchy@3.1.2/dist/d3-hierarchy.min.js"></script>
+  <script>
+// AUTOGENERATED by scripts/build-public-data.mjs
+// Источник: data/participants-v6-live.csv (412 именованных участников, 509 анонимных ветвей)
+// Сборка: 2026-05-01T13:42:36.943Z
+// Правь НЕ здесь — правь в Google Sheets/Notion → экспорт в CSV → npm run build.
+
+window.DATA = {
+  center: {
+    id: 'physicl',
+    name: 'Физикл',
+    tagline: 'Лёгкость · Энергия · Здоровье',
+  },
+  participants: [
+  {
+    "id": "p-0001",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0001-c01",
+    "name": "",
+    "parent": "p-0001",
+    "anonymous": true
+  },
+  {
+    "id": "p-0002",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0002-c01",
+    "name": "",
+    "parent": "p-0002",
+    "anonymous": true
+  },
+  {
+    "id": "p-0003",
+    "name": "Vera",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0003-c01",
+    "name": "",
+    "parent": "p-0003",
+    "anonymous": true
+  },
+  {
+    "id": "p-0003-c02",
+    "name": "",
+    "parent": "p-0003",
+    "anonymous": true
+  },
+  {
+    "id": "p-0004",
+    "name": "Ираклий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0004-c01",
+    "name": "",
+    "parent": "p-0004",
+    "anonymous": true
+  },
+  {
+    "id": "p-0004-c02",
+    "name": "",
+    "parent": "p-0004",
+    "anonymous": true
+  },
+  {
+    "id": "p-0005",
+    "name": "Арсений",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0005-c01",
+    "name": "",
+    "parent": "p-0005",
+    "anonymous": true
+  },
+  {
+    "id": "p-0006",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0006-c01",
+    "name": "",
+    "parent": "p-0006",
+    "anonymous": true
+  },
+  {
+    "id": "p-0007",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0007-c01",
+    "name": "",
+    "parent": "p-0007",
+    "anonymous": true
+  },
+  {
+    "id": "p-0008",
+    "name": "Артём",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0008-c01",
+    "name": "",
+    "parent": "p-0008",
+    "anonymous": true
+  },
+  {
+    "id": "p-0008-c02",
+    "name": "",
+    "parent": "p-0008",
+    "anonymous": true
+  },
+  {
+    "id": "p-0009",
+    "name": "Светлана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0009-c01",
+    "name": "",
+    "parent": "p-0009",
+    "anonymous": true
+  },
+  {
+    "id": "p-0010",
+    "name": "Margarita",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0010-c01",
+    "name": "",
+    "parent": "p-0010",
+    "anonymous": true
+  },
+  {
+    "id": "p-0010-c02",
+    "name": "",
+    "parent": "p-0010",
+    "anonymous": true
+  },
+  {
+    "id": "p-0010-c03",
+    "name": "",
+    "parent": "p-0010",
+    "anonymous": true
+  },
+  {
+    "id": "p-0011",
+    "name": "Павел",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0011-c01",
+    "name": "",
+    "parent": "p-0011",
+    "anonymous": true
+  },
+  {
+    "id": "p-0011-c02",
+    "name": "",
+    "parent": "p-0011",
+    "anonymous": true
+  },
+  {
+    "id": "p-0012",
+    "name": "Ekaterina",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0012-c01",
+    "name": "",
+    "parent": "p-0012",
+    "anonymous": true
+  },
+  {
+    "id": "p-0013",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0013-c01",
+    "name": "",
+    "parent": "p-0013",
+    "anonymous": true
+  },
+  {
+    "id": "p-0013-c02",
+    "name": "",
+    "parent": "p-0013",
+    "anonymous": true
+  },
+  {
+    "id": "p-0013-c03",
+    "name": "",
+    "parent": "p-0013",
+    "anonymous": true
+  },
+  {
+    "id": "p-0013-c04",
+    "name": "",
+    "parent": "p-0013",
+    "anonymous": true
+  },
+  {
+    "id": "p-0013-c05",
+    "name": "",
+    "parent": "p-0013",
+    "anonymous": true
+  },
+  {
+    "id": "p-0013-c06",
+    "name": "",
+    "parent": "p-0013",
+    "anonymous": true
+  },
+  {
+    "id": "p-0013-c07",
+    "name": "",
+    "parent": "p-0013",
+    "anonymous": true
+  },
+  {
+    "id": "p-0013-c08",
+    "name": "",
+    "parent": "p-0013",
+    "anonymous": true
+  },
+  {
+    "id": "p-0013-c09",
+    "name": "",
+    "parent": "p-0013",
+    "anonymous": true
+  },
+  {
+    "id": "p-0014",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0014-c01",
+    "name": "",
+    "parent": "p-0014",
+    "anonymous": true
+  },
+  {
+    "id": "p-0014-c02",
+    "name": "",
+    "parent": "p-0014",
+    "anonymous": true
+  },
+  {
+    "id": "p-0014-c03",
+    "name": "",
+    "parent": "p-0014",
+    "anonymous": true
+  },
+  {
+    "id": "p-0014-c04",
+    "name": "",
+    "parent": "p-0014",
+    "anonymous": true
+  },
+  {
+    "id": "p-0015",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0015-c01",
+    "name": "",
+    "parent": "p-0015",
+    "anonymous": true
+  },
+  {
+    "id": "p-0016",
+    "name": "Виктор",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0016-c01",
+    "name": "",
+    "parent": "p-0016",
+    "anonymous": true
+  },
+  {
+    "id": "p-0017",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0017-c01",
+    "name": "",
+    "parent": "p-0017",
+    "anonymous": true
+  },
+  {
+    "id": "p-0017-c02",
+    "name": "",
+    "parent": "p-0017",
+    "anonymous": true
+  },
+  {
+    "id": "p-0018",
+    "name": "Роман",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0018-c01",
+    "name": "",
+    "parent": "p-0018",
+    "anonymous": true
+  },
+  {
+    "id": "p-0019",
+    "name": "Антон",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0019-c01",
+    "name": "",
+    "parent": "p-0019",
+    "anonymous": true
+  },
+  {
+    "id": "p-0019-c02",
+    "name": "",
+    "parent": "p-0019",
+    "anonymous": true
+  },
+  {
+    "id": "p-0020",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0020-c01",
+    "name": "",
+    "parent": "p-0020",
+    "anonymous": true
+  },
+  {
+    "id": "p-0020-c02",
+    "name": "",
+    "parent": "p-0020",
+    "anonymous": true
+  },
+  {
+    "id": "p-0021",
+    "name": "Юлия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0021-c01",
+    "name": "",
+    "parent": "p-0021",
+    "anonymous": true
+  },
+  {
+    "id": "p-0021-c02",
+    "name": "",
+    "parent": "p-0021",
+    "anonymous": true
+  },
+  {
+    "id": "p-0022",
+    "name": "Роман",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0022-c01",
+    "name": "",
+    "parent": "p-0022",
+    "anonymous": true
+  },
+  {
+    "id": "p-0023",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0023-c01",
+    "name": "",
+    "parent": "p-0023",
+    "anonymous": true
+  },
+  {
+    "id": "p-0024",
+    "name": "Сергей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0024-c01",
+    "name": "",
+    "parent": "p-0024",
+    "anonymous": true
+  },
+  {
+    "id": "p-0025",
+    "name": "Николай",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0025-c01",
+    "name": "",
+    "parent": "p-0025",
+    "anonymous": true
+  },
+  {
+    "id": "p-0026",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0026-c01",
+    "name": "",
+    "parent": "p-0026",
+    "anonymous": true
+  },
+  {
+    "id": "p-0026-c02",
+    "name": "",
+    "parent": "p-0026",
+    "anonymous": true
+  },
+  {
+    "id": "p-0026-c03",
+    "name": "",
+    "parent": "p-0026",
+    "anonymous": true
+  },
+  {
+    "id": "p-0027",
+    "name": "Elvira",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0027-c01",
+    "name": "",
+    "parent": "p-0027",
+    "anonymous": true
+  },
+  {
+    "id": "p-0028",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0028-c01",
+    "name": "",
+    "parent": "p-0028",
+    "anonymous": true
+  },
+  {
+    "id": "p-0029",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0029-c01",
+    "name": "",
+    "parent": "p-0029",
+    "anonymous": true
+  },
+  {
+    "id": "p-0030",
+    "name": "Елизавета",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0030-c01",
+    "name": "",
+    "parent": "p-0030",
+    "anonymous": true
+  },
+  {
+    "id": "p-0031",
+    "name": "Андрей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0031-c01",
+    "name": "",
+    "parent": "p-0031",
+    "anonymous": true
+  },
+  {
+    "id": "p-0032",
+    "name": "Анастасия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0032-c01",
+    "name": "",
+    "parent": "p-0032",
+    "anonymous": true
+  },
+  {
+    "id": "p-0033",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0033-c01",
+    "name": "",
+    "parent": "p-0033",
+    "anonymous": true
+  },
+  {
+    "id": "p-0034",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0034-c01",
+    "name": "",
+    "parent": "p-0034",
+    "anonymous": true
+  },
+  {
+    "id": "p-0035",
+    "name": "Софья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0035-c01",
+    "name": "",
+    "parent": "p-0035",
+    "anonymous": true
+  },
+  {
+    "id": "p-0036",
+    "name": "Саша",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0036-c01",
+    "name": "",
+    "parent": "p-0036",
+    "anonymous": true
+  },
+  {
+    "id": "p-0037",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0037-c01",
+    "name": "",
+    "parent": "p-0037",
+    "anonymous": true
+  },
+  {
+    "id": "p-0037-c02",
+    "name": "",
+    "parent": "p-0037",
+    "anonymous": true
+  },
+  {
+    "id": "p-0038",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0038-c01",
+    "name": "",
+    "parent": "p-0038",
+    "anonymous": true
+  },
+  {
+    "id": "p-0039",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0039-c01",
+    "name": "",
+    "parent": "p-0039",
+    "anonymous": true
+  },
+  {
+    "id": "p-0040",
+    "name": "Дарья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0040-c01",
+    "name": "",
+    "parent": "p-0040",
+    "anonymous": true
+  },
+  {
+    "id": "p-0041",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0041-c01",
+    "name": "",
+    "parent": "p-0041",
+    "anonymous": true
+  },
+  {
+    "id": "p-0042",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0042-c01",
+    "name": "",
+    "parent": "p-0042",
+    "anonymous": true
+  },
+  {
+    "id": "p-0042-c02",
+    "name": "",
+    "parent": "p-0042",
+    "anonymous": true
+  },
+  {
+    "id": "p-0043",
+    "name": "Юлия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0043-c01",
+    "name": "",
+    "parent": "p-0043",
+    "anonymous": true
+  },
+  {
+    "id": "p-0044",
+    "name": "Артём",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0044-c01",
+    "name": "",
+    "parent": "p-0044",
+    "anonymous": true
+  },
+  {
+    "id": "p-0045",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0045-c01",
+    "name": "",
+    "parent": "p-0045",
+    "anonymous": true
+  },
+  {
+    "id": "p-0046",
+    "name": "Илья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0046-c01",
+    "name": "",
+    "parent": "p-0046",
+    "anonymous": true
+  },
+  {
+    "id": "p-0047",
+    "name": "Дарья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0047-c01",
+    "name": "",
+    "parent": "p-0047",
+    "anonymous": true
+  },
+  {
+    "id": "p-0048",
+    "name": "Николай",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0048-c01",
+    "name": "",
+    "parent": "p-0048",
+    "anonymous": true
+  },
+  {
+    "id": "p-0049",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0049-c01",
+    "name": "",
+    "parent": "p-0049",
+    "anonymous": true
+  },
+  {
+    "id": "p-0050",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0050-c01",
+    "name": "",
+    "parent": "p-0050",
+    "anonymous": true
+  },
+  {
+    "id": "p-0051",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0051-c01",
+    "name": "",
+    "parent": "p-0051",
+    "anonymous": true
+  },
+  {
+    "id": "p-0052",
+    "name": "Александра",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0052-c01",
+    "name": "",
+    "parent": "p-0052",
+    "anonymous": true
+  },
+  {
+    "id": "p-0053",
+    "name": "Артем",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0053-c01",
+    "name": "",
+    "parent": "p-0053",
+    "anonymous": true
+  },
+  {
+    "id": "p-0054",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0054-c01",
+    "name": "",
+    "parent": "p-0054",
+    "anonymous": true
+  },
+  {
+    "id": "p-0055",
+    "name": "Yulia",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0055-c01",
+    "name": "",
+    "parent": "p-0055",
+    "anonymous": true
+  },
+  {
+    "id": "p-0056",
+    "name": "Евгений",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0056-c01",
+    "name": "",
+    "parent": "p-0056",
+    "anonymous": true
+  },
+  {
+    "id": "p-0057",
+    "name": "Inna",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0057-c01",
+    "name": "",
+    "parent": "p-0057",
+    "anonymous": true
+  },
+  {
+    "id": "p-0058",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0058-c01",
+    "name": "",
+    "parent": "p-0058",
+    "anonymous": true
+  },
+  {
+    "id": "p-0059",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0059-c01",
+    "name": "",
+    "parent": "p-0059",
+    "anonymous": true
+  },
+  {
+    "id": "p-0059-c02",
+    "name": "",
+    "parent": "p-0059",
+    "anonymous": true
+  },
+  {
+    "id": "p-0060",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0060-c01",
+    "name": "",
+    "parent": "p-0060",
+    "anonymous": true
+  },
+  {
+    "id": "p-0060-c02",
+    "name": "",
+    "parent": "p-0060",
+    "anonymous": true
+  },
+  {
+    "id": "p-0061",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0061-c01",
+    "name": "",
+    "parent": "p-0061",
+    "anonymous": true
+  },
+  {
+    "id": "p-0061-c02",
+    "name": "",
+    "parent": "p-0061",
+    "anonymous": true
+  },
+  {
+    "id": "p-0062",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0062-c01",
+    "name": "",
+    "parent": "p-0062",
+    "anonymous": true
+  },
+  {
+    "id": "p-0062-c02",
+    "name": "",
+    "parent": "p-0062",
+    "anonymous": true
+  },
+  {
+    "id": "p-0063",
+    "name": "Евгений",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0063-c01",
+    "name": "",
+    "parent": "p-0063",
+    "anonymous": true
+  },
+  {
+    "id": "p-0063-c02",
+    "name": "",
+    "parent": "p-0063",
+    "anonymous": true
+  },
+  {
+    "id": "p-0064",
+    "name": "Виталия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0064-c01",
+    "name": "",
+    "parent": "p-0064",
+    "anonymous": true
+  },
+  {
+    "id": "p-0064-c02",
+    "name": "",
+    "parent": "p-0064",
+    "anonymous": true
+  },
+  {
+    "id": "p-0065",
+    "name": "Радмир",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0065-c01",
+    "name": "",
+    "parent": "p-0065",
+    "anonymous": true
+  },
+  {
+    "id": "p-0065-c02",
+    "name": "",
+    "parent": "p-0065",
+    "anonymous": true
+  },
+  {
+    "id": "p-0066",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0066-c01",
+    "name": "",
+    "parent": "p-0066",
+    "anonymous": true
+  },
+  {
+    "id": "p-0066-c02",
+    "name": "",
+    "parent": "p-0066",
+    "anonymous": true
+  },
+  {
+    "id": "p-0067",
+    "name": "Дарья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0067-c01",
+    "name": "",
+    "parent": "p-0067",
+    "anonymous": true
+  },
+  {
+    "id": "p-0067-c02",
+    "name": "",
+    "parent": "p-0067",
+    "anonymous": true
+  },
+  {
+    "id": "p-0068",
+    "name": "Evgeny",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0068-c01",
+    "name": "",
+    "parent": "p-0068",
+    "anonymous": true
+  },
+  {
+    "id": "p-0069",
+    "name": "Алина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0069-c01",
+    "name": "",
+    "parent": "p-0069",
+    "anonymous": true
+  },
+  {
+    "id": "p-0070",
+    "name": "Вероника",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0070-c01",
+    "name": "",
+    "parent": "p-0070",
+    "anonymous": true
+  },
+  {
+    "id": "p-0071",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0071-c01",
+    "name": "",
+    "parent": "p-0071",
+    "anonymous": true
+  },
+  {
+    "id": "p-0072",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0072-c01",
+    "name": "",
+    "parent": "p-0072",
+    "anonymous": true
+  },
+  {
+    "id": "p-0073",
+    "name": "Юлия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0073-c01",
+    "name": "",
+    "parent": "p-0073",
+    "anonymous": true
+  },
+  {
+    "id": "p-0074",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0074-c01",
+    "name": "",
+    "parent": "p-0074",
+    "anonymous": true
+  },
+  {
+    "id": "p-0075",
+    "name": "Альфред",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0075-c01",
+    "name": "",
+    "parent": "p-0075",
+    "anonymous": true
+  },
+  {
+    "id": "p-0076",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0076-c01",
+    "name": "",
+    "parent": "p-0076",
+    "anonymous": true
+  },
+  {
+    "id": "p-0077",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0077-c01",
+    "name": "",
+    "parent": "p-0077",
+    "anonymous": true
+  },
+  {
+    "id": "p-0078",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0078-c01",
+    "name": "",
+    "parent": "p-0078",
+    "anonymous": true
+  },
+  {
+    "id": "p-0079",
+    "name": "Светлана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0079-c01",
+    "name": "",
+    "parent": "p-0079",
+    "anonymous": true
+  },
+  {
+    "id": "p-0080",
+    "name": "Владимир",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0080-c01",
+    "name": "",
+    "parent": "p-0080",
+    "anonymous": true
+  },
+  {
+    "id": "p-0081",
+    "name": "Евгения",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0081-c01",
+    "name": "",
+    "parent": "p-0081",
+    "anonymous": true
+  },
+  {
+    "id": "p-0082",
+    "name": "Майя",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0082-c01",
+    "name": "",
+    "parent": "p-0082",
+    "anonymous": true
+  },
+  {
+    "id": "p-0083",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0083-c01",
+    "name": "",
+    "parent": "p-0083",
+    "anonymous": true
+  },
+  {
+    "id": "p-0083-c02",
+    "name": "",
+    "parent": "p-0083",
+    "anonymous": true
+  },
+  {
+    "id": "p-0084",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0084-c01",
+    "name": "",
+    "parent": "p-0084",
+    "anonymous": true
+  },
+  {
+    "id": "p-0085",
+    "name": "Василиса",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0085-c01",
+    "name": "",
+    "parent": "p-0085",
+    "anonymous": true
+  },
+  {
+    "id": "p-0086",
+    "name": "Карпунин",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0086-c01",
+    "name": "",
+    "parent": "p-0086",
+    "anonymous": true
+  },
+  {
+    "id": "p-0087",
+    "name": "Anton",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0087-c01",
+    "name": "",
+    "parent": "p-0087",
+    "anonymous": true
+  },
+  {
+    "id": "p-0088",
+    "name": "Игорь",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0088-c01",
+    "name": "",
+    "parent": "p-0088",
+    "anonymous": true
+  },
+  {
+    "id": "p-0089",
+    "name": "Надежда",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0089-c01",
+    "name": "",
+    "parent": "p-0089",
+    "anonymous": true
+  },
+  {
+    "id": "p-0090",
+    "name": "Katja",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0090-c01",
+    "name": "",
+    "parent": "p-0090",
+    "anonymous": true
+  },
+  {
+    "id": "p-0091",
+    "name": "Сергей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0091-c01",
+    "name": "",
+    "parent": "p-0091",
+    "anonymous": true
+  },
+  {
+    "id": "p-0092",
+    "name": "Инна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0092-c01",
+    "name": "",
+    "parent": "p-0092",
+    "anonymous": true
+  },
+  {
+    "id": "p-0093",
+    "name": "Евгения",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0093-c01",
+    "name": "",
+    "parent": "p-0093",
+    "anonymous": true
+  },
+  {
+    "id": "p-0094",
+    "name": "Любовь",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0094-c01",
+    "name": "",
+    "parent": "p-0094",
+    "anonymous": true
+  },
+  {
+    "id": "p-0095",
+    "name": "Альберт",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0095-c01",
+    "name": "",
+    "parent": "p-0095",
+    "anonymous": true
+  },
+  {
+    "id": "p-0096",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0096-c01",
+    "name": "",
+    "parent": "p-0096",
+    "anonymous": true
+  },
+  {
+    "id": "p-0097",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0097-c01",
+    "name": "",
+    "parent": "p-0097",
+    "anonymous": true
+  },
+  {
+    "id": "p-0098",
+    "name": "Шончалай",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0098-c01",
+    "name": "",
+    "parent": "p-0098",
+    "anonymous": true
+  },
+  {
+    "id": "p-0099",
+    "name": "Акбота",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0099-c01",
+    "name": "",
+    "parent": "p-0099",
+    "anonymous": true
+  },
+  {
+    "id": "p-0100",
+    "name": "Mariia",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0100-c01",
+    "name": "",
+    "parent": "p-0100",
+    "anonymous": true
+  },
+  {
+    "id": "p-0101",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0101-c01",
+    "name": "",
+    "parent": "p-0101",
+    "anonymous": true
+  },
+  {
+    "id": "p-0102",
+    "name": "Marina",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0102-c01",
+    "name": "",
+    "parent": "p-0102",
+    "anonymous": true
+  },
+  {
+    "id": "p-0103",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0103-c01",
+    "name": "",
+    "parent": "p-0103",
+    "anonymous": true
+  },
+  {
+    "id": "p-0104",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0104-c01",
+    "name": "",
+    "parent": "p-0104",
+    "anonymous": true
+  },
+  {
+    "id": "p-0105",
+    "name": "Любовь",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0105-c01",
+    "name": "",
+    "parent": "p-0105",
+    "anonymous": true
+  },
+  {
+    "id": "p-0106",
+    "name": "Анастасия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0106-c01",
+    "name": "",
+    "parent": "p-0106",
+    "anonymous": true
+  },
+  {
+    "id": "p-0107",
+    "name": "Оксана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0107-c01",
+    "name": "",
+    "parent": "p-0107",
+    "anonymous": true
+  },
+  {
+    "id": "p-0108",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0108-c01",
+    "name": "",
+    "parent": "p-0108",
+    "anonymous": true
+  },
+  {
+    "id": "p-0109",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0109-c01",
+    "name": "",
+    "parent": "p-0109",
+    "anonymous": true
+  },
+  {
+    "id": "p-0110",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0110-c01",
+    "name": "",
+    "parent": "p-0110",
+    "anonymous": true
+  },
+  {
+    "id": "p-0111",
+    "name": "Олег",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0111-c01",
+    "name": "",
+    "parent": "p-0111",
+    "anonymous": true
+  },
+  {
+    "id": "p-0112",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0112-c01",
+    "name": "",
+    "parent": "p-0112",
+    "anonymous": true
+  },
+  {
+    "id": "p-0113",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0113-c01",
+    "name": "",
+    "parent": "p-0113",
+    "anonymous": true
+  },
+  {
+    "id": "p-0114",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0114-c01",
+    "name": "",
+    "parent": "p-0114",
+    "anonymous": true
+  },
+  {
+    "id": "p-0115",
+    "name": "Иван",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0115-c01",
+    "name": "",
+    "parent": "p-0115",
+    "anonymous": true
+  },
+  {
+    "id": "p-0116",
+    "name": "Alisa",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0116-c01",
+    "name": "",
+    "parent": "p-0116",
+    "anonymous": true
+  },
+  {
+    "id": "p-0117",
+    "name": "Виктория",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0117-c01",
+    "name": "",
+    "parent": "p-0117",
+    "anonymous": true
+  },
+  {
+    "id": "p-0118",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0118-c01",
+    "name": "",
+    "parent": "p-0118",
+    "anonymous": true
+  },
+  {
+    "id": "p-0119",
+    "name": "Tetiana",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0119-c01",
+    "name": "",
+    "parent": "p-0119",
+    "anonymous": true
+  },
+  {
+    "id": "p-0120",
+    "name": "Евгения",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0120-c01",
+    "name": "",
+    "parent": "p-0120",
+    "anonymous": true
+  },
+  {
+    "id": "p-0121",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0121-c01",
+    "name": "",
+    "parent": "p-0121",
+    "anonymous": true
+  },
+  {
+    "id": "p-0122",
+    "name": "Светлана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0122-c01",
+    "name": "",
+    "parent": "p-0122",
+    "anonymous": true
+  },
+  {
+    "id": "p-0123",
+    "name": "Антон",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0123-c01",
+    "name": "",
+    "parent": "p-0123",
+    "anonymous": true
+  },
+  {
+    "id": "p-0124",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0124-c01",
+    "name": "",
+    "parent": "p-0124",
+    "anonymous": true
+  },
+  {
+    "id": "p-0125",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0125-c01",
+    "name": "",
+    "parent": "p-0125",
+    "anonymous": true
+  },
+  {
+    "id": "p-0126",
+    "name": "Андрей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0126-c01",
+    "name": "",
+    "parent": "p-0126",
+    "anonymous": true
+  },
+  {
+    "id": "p-0127",
+    "name": "Евгений",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0127-c01",
+    "name": "",
+    "parent": "p-0127",
+    "anonymous": true
+  },
+  {
+    "id": "p-0128",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0128-c01",
+    "name": "",
+    "parent": "p-0128",
+    "anonymous": true
+  },
+  {
+    "id": "p-0129",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0129-c01",
+    "name": "",
+    "parent": "p-0129",
+    "anonymous": true
+  },
+  {
+    "id": "p-0130",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0130-c01",
+    "name": "",
+    "parent": "p-0130",
+    "anonymous": true
+  },
+  {
+    "id": "p-0131",
+    "name": "Ярослав",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0131-c01",
+    "name": "",
+    "parent": "p-0131",
+    "anonymous": true
+  },
+  {
+    "id": "p-0132",
+    "name": "Илья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0132-c01",
+    "name": "",
+    "parent": "p-0132",
+    "anonymous": true
+  },
+  {
+    "id": "p-0133",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0133-c01",
+    "name": "",
+    "parent": "p-0133",
+    "anonymous": true
+  },
+  {
+    "id": "p-0134",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0134-c01",
+    "name": "",
+    "parent": "p-0134",
+    "anonymous": true
+  },
+  {
+    "id": "p-0135",
+    "name": "Марина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0135-c01",
+    "name": "",
+    "parent": "p-0135",
+    "anonymous": true
+  },
+  {
+    "id": "p-0136",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0136-c01",
+    "name": "",
+    "parent": "p-0136",
+    "anonymous": true
+  },
+  {
+    "id": "p-0137",
+    "name": "Григорий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0137-c01",
+    "name": "",
+    "parent": "p-0137",
+    "anonymous": true
+  },
+  {
+    "id": "p-0138",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0138-c01",
+    "name": "",
+    "parent": "p-0138",
+    "anonymous": true
+  },
+  {
+    "id": "p-0139",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0139-c01",
+    "name": "",
+    "parent": "p-0139",
+    "anonymous": true
+  },
+  {
+    "id": "p-0140",
+    "name": "Эдуард",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0140-c01",
+    "name": "",
+    "parent": "p-0140",
+    "anonymous": true
+  },
+  {
+    "id": "p-0141",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0141-c01",
+    "name": "",
+    "parent": "p-0141",
+    "anonymous": true
+  },
+  {
+    "id": "p-0142",
+    "name": "Tatiana",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0142-c01",
+    "name": "",
+    "parent": "p-0142",
+    "anonymous": true
+  },
+  {
+    "id": "p-0143",
+    "name": "Анастасия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0143-c01",
+    "name": "",
+    "parent": "p-0143",
+    "anonymous": true
+  },
+  {
+    "id": "p-0144",
+    "name": "Илья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0144-c01",
+    "name": "",
+    "parent": "p-0144",
+    "anonymous": true
+  },
+  {
+    "id": "p-0145",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0145-c01",
+    "name": "",
+    "parent": "p-0145",
+    "anonymous": true
+  },
+  {
+    "id": "p-0146",
+    "name": "Олеся",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0146-c01",
+    "name": "",
+    "parent": "p-0146",
+    "anonymous": true
+  },
+  {
+    "id": "p-0147",
+    "name": "Денис",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0147-c01",
+    "name": "",
+    "parent": "p-0147",
+    "anonymous": true
+  },
+  {
+    "id": "p-0148",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0148-c01",
+    "name": "",
+    "parent": "p-0148",
+    "anonymous": true
+  },
+  {
+    "id": "p-0149",
+    "name": "Георгий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0149-c01",
+    "name": "",
+    "parent": "p-0149",
+    "anonymous": true
+  },
+  {
+    "id": "p-0150",
+    "name": "Дина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0150-c01",
+    "name": "",
+    "parent": "p-0150",
+    "anonymous": true
+  },
+  {
+    "id": "p-0151",
+    "name": "Олег",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0151-c01",
+    "name": "",
+    "parent": "p-0151",
+    "anonymous": true
+  },
+  {
+    "id": "p-0152",
+    "name": "Роман",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0152-c01",
+    "name": "",
+    "parent": "p-0152",
+    "anonymous": true
+  },
+  {
+    "id": "p-0153",
+    "name": "гордей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0153-c01",
+    "name": "",
+    "parent": "p-0153",
+    "anonymous": true
+  },
+  {
+    "id": "p-0154",
+    "name": "Антон",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0154-c01",
+    "name": "",
+    "parent": "p-0154",
+    "anonymous": true
+  },
+  {
+    "id": "p-0155",
+    "name": "Константин",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0155-c01",
+    "name": "",
+    "parent": "p-0155",
+    "anonymous": true
+  },
+  {
+    "id": "p-0156",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0156-c01",
+    "name": "",
+    "parent": "p-0156",
+    "anonymous": true
+  },
+  {
+    "id": "p-0157",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0157-c01",
+    "name": "",
+    "parent": "p-0157",
+    "anonymous": true
+  },
+  {
+    "id": "p-0158",
+    "name": "Алина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0158-c01",
+    "name": "",
+    "parent": "p-0158",
+    "anonymous": true
+  },
+  {
+    "id": "p-0159",
+    "name": "Maria",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0159-c01",
+    "name": "",
+    "parent": "p-0159",
+    "anonymous": true
+  },
+  {
+    "id": "p-0160",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0160-c01",
+    "name": "",
+    "parent": "p-0160",
+    "anonymous": true
+  },
+  {
+    "id": "p-0161",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0161-c01",
+    "name": "",
+    "parent": "p-0161",
+    "anonymous": true
+  },
+  {
+    "id": "p-0162",
+    "name": "Ярослав",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0162-c01",
+    "name": "",
+    "parent": "p-0162",
+    "anonymous": true
+  },
+  {
+    "id": "p-0163",
+    "name": "Евгения",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0163-c01",
+    "name": "",
+    "parent": "p-0163",
+    "anonymous": true
+  },
+  {
+    "id": "p-0164",
+    "name": "Светлана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0164-c01",
+    "name": "",
+    "parent": "p-0164",
+    "anonymous": true
+  },
+  {
+    "id": "p-0165",
+    "name": "Cветлана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0165-c01",
+    "name": "",
+    "parent": "p-0165",
+    "anonymous": true
+  },
+  {
+    "id": "p-0166",
+    "name": "Анастасия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0166-c01",
+    "name": "",
+    "parent": "p-0166",
+    "anonymous": true
+  },
+  {
+    "id": "p-0167",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0167-c01",
+    "name": "",
+    "parent": "p-0167",
+    "anonymous": true
+  },
+  {
+    "id": "p-0168",
+    "name": "Светлана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0168-c01",
+    "name": "",
+    "parent": "p-0168",
+    "anonymous": true
+  },
+  {
+    "id": "p-0169",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0169-c01",
+    "name": "",
+    "parent": "p-0169",
+    "anonymous": true
+  },
+  {
+    "id": "p-0170",
+    "name": "Наталия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0170-c01",
+    "name": "",
+    "parent": "p-0170",
+    "anonymous": true
+  },
+  {
+    "id": "p-0171",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0171-c01",
+    "name": "",
+    "parent": "p-0171",
+    "anonymous": true
+  },
+  {
+    "id": "p-0172",
+    "name": "Альбина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0172-c01",
+    "name": "",
+    "parent": "p-0172",
+    "anonymous": true
+  },
+  {
+    "id": "p-0173",
+    "name": "Семён",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0173-c01",
+    "name": "",
+    "parent": "p-0173",
+    "anonymous": true
+  },
+  {
+    "id": "p-0174",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0174-c01",
+    "name": "",
+    "parent": "p-0174",
+    "anonymous": true
+  },
+  {
+    "id": "p-0175",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0175-c01",
+    "name": "",
+    "parent": "p-0175",
+    "anonymous": true
+  },
+  {
+    "id": "p-0176",
+    "name": "Светлана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0176-c01",
+    "name": "",
+    "parent": "p-0176",
+    "anonymous": true
+  },
+  {
+    "id": "p-0177",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0177-c01",
+    "name": "",
+    "parent": "p-0177",
+    "anonymous": true
+  },
+  {
+    "id": "p-0178",
+    "name": "Артём",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0178-c01",
+    "name": "",
+    "parent": "p-0178",
+    "anonymous": true
+  },
+  {
+    "id": "p-0179",
+    "name": "Максим",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0179-c01",
+    "name": "",
+    "parent": "p-0179",
+    "anonymous": true
+  },
+  {
+    "id": "p-0180",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0180-c01",
+    "name": "",
+    "parent": "p-0180",
+    "anonymous": true
+  },
+  {
+    "id": "p-0181",
+    "name": "Антон",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0181-c01",
+    "name": "",
+    "parent": "p-0181",
+    "anonymous": true
+  },
+  {
+    "id": "p-0182",
+    "name": "Денис",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0182-c01",
+    "name": "",
+    "parent": "p-0182",
+    "anonymous": true
+  },
+  {
+    "id": "p-0183",
+    "name": "Марина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0183-c01",
+    "name": "",
+    "parent": "p-0183",
+    "anonymous": true
+  },
+  {
+    "id": "p-0184",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0184-c01",
+    "name": "",
+    "parent": "p-0184",
+    "anonymous": true
+  },
+  {
+    "id": "p-0185",
+    "name": "Lada",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0185-c01",
+    "name": "",
+    "parent": "p-0185",
+    "anonymous": true
+  },
+  {
+    "id": "p-0185-c02",
+    "name": "",
+    "parent": "p-0185",
+    "anonymous": true
+  },
+  {
+    "id": "p-0186",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0186-c01",
+    "name": "",
+    "parent": "p-0186",
+    "anonymous": true
+  },
+  {
+    "id": "p-0186-c02",
+    "name": "",
+    "parent": "p-0186",
+    "anonymous": true
+  },
+  {
+    "id": "p-0187",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0187-c01",
+    "name": "",
+    "parent": "p-0187",
+    "anonymous": true
+  },
+  {
+    "id": "p-0187-c02",
+    "name": "",
+    "parent": "p-0187",
+    "anonymous": true
+  },
+  {
+    "id": "p-0188",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0188-c01",
+    "name": "",
+    "parent": "p-0188",
+    "anonymous": true
+  },
+  {
+    "id": "p-0188-c02",
+    "name": "",
+    "parent": "p-0188",
+    "anonymous": true
+  },
+  {
+    "id": "p-0189",
+    "name": "Кирилл",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0189-c01",
+    "name": "",
+    "parent": "p-0189",
+    "anonymous": true
+  },
+  {
+    "id": "p-0189-c02",
+    "name": "",
+    "parent": "p-0189",
+    "anonymous": true
+  },
+  {
+    "id": "p-0190",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0190-c01",
+    "name": "",
+    "parent": "p-0190",
+    "anonymous": true
+  },
+  {
+    "id": "p-0190-c02",
+    "name": "",
+    "parent": "p-0190",
+    "anonymous": true
+  },
+  {
+    "id": "p-0191",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0191-c01",
+    "name": "",
+    "parent": "p-0191",
+    "anonymous": true
+  },
+  {
+    "id": "p-0191-c02",
+    "name": "",
+    "parent": "p-0191",
+    "anonymous": true
+  },
+  {
+    "id": "p-0192",
+    "name": "Анастасия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0192-c01",
+    "name": "",
+    "parent": "p-0192",
+    "anonymous": true
+  },
+  {
+    "id": "p-0192-c02",
+    "name": "",
+    "parent": "p-0192",
+    "anonymous": true
+  },
+  {
+    "id": "p-0193",
+    "name": "Анастасия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0193-c01",
+    "name": "",
+    "parent": "p-0193",
+    "anonymous": true
+  },
+  {
+    "id": "p-0193-c02",
+    "name": "",
+    "parent": "p-0193",
+    "anonymous": true
+  },
+  {
+    "id": "p-0194",
+    "name": "Лена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0194-c01",
+    "name": "",
+    "parent": "p-0194",
+    "anonymous": true
+  },
+  {
+    "id": "p-0194-c02",
+    "name": "",
+    "parent": "p-0194",
+    "anonymous": true
+  },
+  {
+    "id": "p-0194-c03",
+    "name": "",
+    "parent": "p-0194",
+    "anonymous": true
+  },
+  {
+    "id": "p-0195",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0195-c01",
+    "name": "",
+    "parent": "p-0195",
+    "anonymous": true
+  },
+  {
+    "id": "p-0195-c02",
+    "name": "",
+    "parent": "p-0195",
+    "anonymous": true
+  },
+  {
+    "id": "p-0196",
+    "name": "Михаил",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0196-c01",
+    "name": "",
+    "parent": "p-0196",
+    "anonymous": true
+  },
+  {
+    "id": "p-0196-c02",
+    "name": "",
+    "parent": "p-0196",
+    "anonymous": true
+  },
+  {
+    "id": "p-0197",
+    "name": "Максим",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0197-c01",
+    "name": "",
+    "parent": "p-0197",
+    "anonymous": true
+  },
+  {
+    "id": "p-0197-c02",
+    "name": "",
+    "parent": "p-0197",
+    "anonymous": true
+  },
+  {
+    "id": "p-0198",
+    "name": "Светлана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0198-c01",
+    "name": "",
+    "parent": "p-0198",
+    "anonymous": true
+  },
+  {
+    "id": "p-0198-c02",
+    "name": "",
+    "parent": "p-0198",
+    "anonymous": true
+  },
+  {
+    "id": "p-0199",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0199-c01",
+    "name": "",
+    "parent": "p-0199",
+    "anonymous": true
+  },
+  {
+    "id": "p-0199-c02",
+    "name": "",
+    "parent": "p-0199",
+    "anonymous": true
+  },
+  {
+    "id": "p-0200",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0200-c01",
+    "name": "",
+    "parent": "p-0200",
+    "anonymous": true
+  },
+  {
+    "id": "p-0200-c02",
+    "name": "",
+    "parent": "p-0200",
+    "anonymous": true
+  },
+  {
+    "id": "p-0200-c03",
+    "name": "",
+    "parent": "p-0200",
+    "anonymous": true
+  },
+  {
+    "id": "p-0201",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0201-c01",
+    "name": "",
+    "parent": "p-0201",
+    "anonymous": true
+  },
+  {
+    "id": "p-0201-c02",
+    "name": "",
+    "parent": "p-0201",
+    "anonymous": true
+  },
+  {
+    "id": "p-0201-c03",
+    "name": "",
+    "parent": "p-0201",
+    "anonymous": true
+  },
+  {
+    "id": "p-0202",
+    "name": "Илья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0202-c01",
+    "name": "",
+    "parent": "p-0202",
+    "anonymous": true
+  },
+  {
+    "id": "p-0202-c02",
+    "name": "",
+    "parent": "p-0202",
+    "anonymous": true
+  },
+  {
+    "id": "p-0202-c03",
+    "name": "",
+    "parent": "p-0202",
+    "anonymous": true
+  },
+  {
+    "id": "p-0203",
+    "name": "Ксения",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0203-c01",
+    "name": "",
+    "parent": "p-0203",
+    "anonymous": true
+  },
+  {
+    "id": "p-0203-c02",
+    "name": "",
+    "parent": "p-0203",
+    "anonymous": true
+  },
+  {
+    "id": "p-0203-c03",
+    "name": "",
+    "parent": "p-0203",
+    "anonymous": true
+  },
+  {
+    "id": "p-0204",
+    "name": "Julia",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0204-c01",
+    "name": "",
+    "parent": "p-0204",
+    "anonymous": true
+  },
+  {
+    "id": "p-0204-c02",
+    "name": "",
+    "parent": "p-0204",
+    "anonymous": true
+  },
+  {
+    "id": "p-0204-c03",
+    "name": "",
+    "parent": "p-0204",
+    "anonymous": true
+  },
+  {
+    "id": "p-0204-c04",
+    "name": "",
+    "parent": "p-0204",
+    "anonymous": true
+  },
+  {
+    "id": "p-0205",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0205-c01",
+    "name": "",
+    "parent": "p-0205",
+    "anonymous": true
+  },
+  {
+    "id": "p-0205-c02",
+    "name": "",
+    "parent": "p-0205",
+    "anonymous": true
+  },
+  {
+    "id": "p-0205-c03",
+    "name": "",
+    "parent": "p-0205",
+    "anonymous": true
+  },
+  {
+    "id": "p-0205-c04",
+    "name": "",
+    "parent": "p-0205",
+    "anonymous": true
+  },
+  {
+    "id": "p-0206",
+    "name": "Евгения",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0206-c01",
+    "name": "",
+    "parent": "p-0206",
+    "anonymous": true
+  },
+  {
+    "id": "p-0206-c02",
+    "name": "",
+    "parent": "p-0206",
+    "anonymous": true
+  },
+  {
+    "id": "p-0206-c03",
+    "name": "",
+    "parent": "p-0206",
+    "anonymous": true
+  },
+  {
+    "id": "p-0206-c04",
+    "name": "",
+    "parent": "p-0206",
+    "anonymous": true
+  },
+  {
+    "id": "p-0206-c05",
+    "name": "",
+    "parent": "p-0206",
+    "anonymous": true
+  },
+  {
+    "id": "p-0207",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0207-c01",
+    "name": "",
+    "parent": "p-0207",
+    "anonymous": true
+  },
+  {
+    "id": "p-0207-c02",
+    "name": "",
+    "parent": "p-0207",
+    "anonymous": true
+  },
+  {
+    "id": "p-0207-c03",
+    "name": "",
+    "parent": "p-0207",
+    "anonymous": true
+  },
+  {
+    "id": "p-0207-c04",
+    "name": "",
+    "parent": "p-0207",
+    "anonymous": true
+  },
+  {
+    "id": "p-0207-c05",
+    "name": "",
+    "parent": "p-0207",
+    "anonymous": true
+  },
+  {
+    "id": "p-0208",
+    "name": "Юлия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0208-c01",
+    "name": "",
+    "parent": "p-0208",
+    "anonymous": true
+  },
+  {
+    "id": "p-0209",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0209-c01",
+    "name": "",
+    "parent": "p-0209",
+    "anonymous": true
+  },
+  {
+    "id": "p-0210",
+    "name": "Ильяс",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0210-c01",
+    "name": "",
+    "parent": "p-0210",
+    "anonymous": true
+  },
+  {
+    "id": "p-0211",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0211-c01",
+    "name": "",
+    "parent": "p-0211",
+    "anonymous": true
+  },
+  {
+    "id": "p-0212",
+    "name": "Виктория",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0212-c01",
+    "name": "",
+    "parent": "p-0212",
+    "anonymous": true
+  },
+  {
+    "id": "p-0213",
+    "name": "Алла",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0213-c01",
+    "name": "",
+    "parent": "p-0213",
+    "anonymous": true
+  },
+  {
+    "id": "p-0214",
+    "name": "Елизавета",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0214-c01",
+    "name": "",
+    "parent": "p-0214",
+    "anonymous": true
+  },
+  {
+    "id": "p-0215",
+    "name": "Максим",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0215-c01",
+    "name": "",
+    "parent": "p-0215",
+    "anonymous": true
+  },
+  {
+    "id": "p-0216",
+    "name": "Ксения",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0216-c01",
+    "name": "",
+    "parent": "p-0216",
+    "anonymous": true
+  },
+  {
+    "id": "p-0217",
+    "name": "Maria",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0217-c01",
+    "name": "",
+    "parent": "p-0217",
+    "anonymous": true
+  },
+  {
+    "id": "p-0218",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0218-c01",
+    "name": "",
+    "parent": "p-0218",
+    "anonymous": true
+  },
+  {
+    "id": "p-0219",
+    "name": "Лейла",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0219-c01",
+    "name": "",
+    "parent": "p-0219",
+    "anonymous": true
+  },
+  {
+    "id": "p-0220",
+    "name": "Almaz",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0220-c01",
+    "name": "",
+    "parent": "p-0220",
+    "anonymous": true
+  },
+  {
+    "id": "p-0221",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0221-c01",
+    "name": "",
+    "parent": "p-0221",
+    "anonymous": true
+  },
+  {
+    "id": "p-0222",
+    "name": "Илья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0222-c01",
+    "name": "",
+    "parent": "p-0222",
+    "anonymous": true
+  },
+  {
+    "id": "p-0223",
+    "name": "Сергей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0223-c01",
+    "name": "",
+    "parent": "p-0223",
+    "anonymous": true
+  },
+  {
+    "id": "p-0224",
+    "name": "Степан",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0224-c01",
+    "name": "",
+    "parent": "p-0224",
+    "anonymous": true
+  },
+  {
+    "id": "p-0225",
+    "name": "Илья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0225-c01",
+    "name": "",
+    "parent": "p-0225",
+    "anonymous": true
+  },
+  {
+    "id": "p-0226",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0226-c01",
+    "name": "",
+    "parent": "p-0226",
+    "anonymous": true
+  },
+  {
+    "id": "p-0227",
+    "name": "Victor",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0227-c01",
+    "name": "",
+    "parent": "p-0227",
+    "anonymous": true
+  },
+  {
+    "id": "p-0228",
+    "name": "Пётр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0228-c01",
+    "name": "",
+    "parent": "p-0228",
+    "anonymous": true
+  },
+  {
+    "id": "p-0229",
+    "name": "Игорь",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0229-c01",
+    "name": "",
+    "parent": "p-0229",
+    "anonymous": true
+  },
+  {
+    "id": "p-0230",
+    "name": "Антон",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0230-c01",
+    "name": "",
+    "parent": "p-0230",
+    "anonymous": true
+  },
+  {
+    "id": "p-0231",
+    "name": "Евгения",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0231-c01",
+    "name": "",
+    "parent": "p-0231",
+    "anonymous": true
+  },
+  {
+    "id": "p-0232",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0232-c01",
+    "name": "",
+    "parent": "p-0232",
+    "anonymous": true
+  },
+  {
+    "id": "p-0233",
+    "name": "Станислав",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0233-c01",
+    "name": "",
+    "parent": "p-0233",
+    "anonymous": true
+  },
+  {
+    "id": "p-0234",
+    "name": "Виталий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0234-c01",
+    "name": "",
+    "parent": "p-0234",
+    "anonymous": true
+  },
+  {
+    "id": "p-0235",
+    "name": "Дарья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0235-c01",
+    "name": "",
+    "parent": "p-0235",
+    "anonymous": true
+  },
+  {
+    "id": "p-0236",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0236-c01",
+    "name": "",
+    "parent": "p-0236",
+    "anonymous": true
+  },
+  {
+    "id": "p-0237",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0237-c01",
+    "name": "",
+    "parent": "p-0237",
+    "anonymous": true
+  },
+  {
+    "id": "p-0238",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0238-c01",
+    "name": "",
+    "parent": "p-0238",
+    "anonymous": true
+  },
+  {
+    "id": "p-0239",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0239-c01",
+    "name": "",
+    "parent": "p-0239",
+    "anonymous": true
+  },
+  {
+    "id": "p-0240",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0240-c01",
+    "name": "",
+    "parent": "p-0240",
+    "anonymous": true
+  },
+  {
+    "id": "p-0241",
+    "name": "Виктор",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0241-c01",
+    "name": "",
+    "parent": "p-0241",
+    "anonymous": true
+  },
+  {
+    "id": "p-0242",
+    "name": "Юрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0242-c01",
+    "name": "",
+    "parent": "p-0242",
+    "anonymous": true
+  },
+  {
+    "id": "p-0243",
+    "name": "Наталия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0243-c01",
+    "name": "",
+    "parent": "p-0243",
+    "anonymous": true
+  },
+  {
+    "id": "p-0244",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0244-c01",
+    "name": "",
+    "parent": "p-0244",
+    "anonymous": true
+  },
+  {
+    "id": "p-0245",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0245-c01",
+    "name": "",
+    "parent": "p-0245",
+    "anonymous": true
+  },
+  {
+    "id": "p-0246",
+    "name": "Валерия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0246-c01",
+    "name": "",
+    "parent": "p-0246",
+    "anonymous": true
+  },
+  {
+    "id": "p-0247",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0247-c01",
+    "name": "",
+    "parent": "p-0247",
+    "anonymous": true
+  },
+  {
+    "id": "p-0248",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0248-c01",
+    "name": "",
+    "parent": "p-0248",
+    "anonymous": true
+  },
+  {
+    "id": "p-0249",
+    "name": "Полина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0249-c01",
+    "name": "",
+    "parent": "p-0249",
+    "anonymous": true
+  },
+  {
+    "id": "p-0250",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0250-c01",
+    "name": "",
+    "parent": "p-0250",
+    "anonymous": true
+  },
+  {
+    "id": "p-0251",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0251-c01",
+    "name": "",
+    "parent": "p-0251",
+    "anonymous": true
+  },
+  {
+    "id": "p-0252",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0252-c01",
+    "name": "",
+    "parent": "p-0252",
+    "anonymous": true
+  },
+  {
+    "id": "p-0253",
+    "name": "Александра",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0253-c01",
+    "name": "",
+    "parent": "p-0253",
+    "anonymous": true
+  },
+  {
+    "id": "p-0254",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0254-c01",
+    "name": "",
+    "parent": "p-0254",
+    "anonymous": true
+  },
+  {
+    "id": "p-0255",
+    "name": "Максим",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0255-c01",
+    "name": "",
+    "parent": "p-0255",
+    "anonymous": true
+  },
+  {
+    "id": "p-0256",
+    "name": "Сергей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0256-c01",
+    "name": "",
+    "parent": "p-0256",
+    "anonymous": true
+  },
+  {
+    "id": "p-0257",
+    "name": "Ильдар",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0257-c01",
+    "name": "",
+    "parent": "p-0257",
+    "anonymous": true
+  },
+  {
+    "id": "p-0258",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0258-c01",
+    "name": "",
+    "parent": "p-0258",
+    "anonymous": true
+  },
+  {
+    "id": "p-0259",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0259-c01",
+    "name": "",
+    "parent": "p-0259",
+    "anonymous": true
+  },
+  {
+    "id": "p-0260",
+    "name": "Игорь",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0260-c01",
+    "name": "",
+    "parent": "p-0260",
+    "anonymous": true
+  },
+  {
+    "id": "p-0261",
+    "name": "Анатолий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0261-c01",
+    "name": "",
+    "parent": "p-0261",
+    "anonymous": true
+  },
+  {
+    "id": "p-0262",
+    "name": "Эмиль",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0262-c01",
+    "name": "",
+    "parent": "p-0262",
+    "anonymous": true
+  },
+  {
+    "id": "p-0263",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0263-c01",
+    "name": "",
+    "parent": "p-0263",
+    "anonymous": true
+  },
+  {
+    "id": "p-0264",
+    "name": "Игорь",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0264-c01",
+    "name": "",
+    "parent": "p-0264",
+    "anonymous": true
+  },
+  {
+    "id": "p-0265",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0265-c01",
+    "name": "",
+    "parent": "p-0265",
+    "anonymous": true
+  },
+  {
+    "id": "p-0266",
+    "name": "Дина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0266-c01",
+    "name": "",
+    "parent": "p-0266",
+    "anonymous": true
+  },
+  {
+    "id": "p-0267",
+    "name": "Валерия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0267-c01",
+    "name": "",
+    "parent": "p-0267",
+    "anonymous": true
+  },
+  {
+    "id": "p-0268",
+    "name": "Сергей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0268-c01",
+    "name": "",
+    "parent": "p-0268",
+    "anonymous": true
+  },
+  {
+    "id": "p-0269",
+    "name": "Мари",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0269-c01",
+    "name": "",
+    "parent": "p-0269",
+    "anonymous": true
+  },
+  {
+    "id": "p-0270",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0270-c01",
+    "name": "",
+    "parent": "p-0270",
+    "anonymous": true
+  },
+  {
+    "id": "p-0271",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0271-c01",
+    "name": "",
+    "parent": "p-0271",
+    "anonymous": true
+  },
+  {
+    "id": "p-0272",
+    "name": "Svetlana",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0272-c01",
+    "name": "",
+    "parent": "p-0272",
+    "anonymous": true
+  },
+  {
+    "id": "p-0273",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0273-c01",
+    "name": "",
+    "parent": "p-0273",
+    "anonymous": true
+  },
+  {
+    "id": "p-0274",
+    "name": "Наталия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0274-c01",
+    "name": "",
+    "parent": "p-0274",
+    "anonymous": true
+  },
+  {
+    "id": "p-0275",
+    "name": "Максим",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0275-c01",
+    "name": "",
+    "parent": "p-0275",
+    "anonymous": true
+  },
+  {
+    "id": "p-0276",
+    "name": "Надежда",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0276-c01",
+    "name": "",
+    "parent": "p-0276",
+    "anonymous": true
+  },
+  {
+    "id": "p-0277",
+    "name": "Александра",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0277-c01",
+    "name": "",
+    "parent": "p-0277",
+    "anonymous": true
+  },
+  {
+    "id": "p-0278",
+    "name": "Жанна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0278-c01",
+    "name": "",
+    "parent": "p-0278",
+    "anonymous": true
+  },
+  {
+    "id": "p-0279",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0279-c01",
+    "name": "",
+    "parent": "p-0279",
+    "anonymous": true
+  },
+  {
+    "id": "p-0280",
+    "name": "Никита",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0280-c01",
+    "name": "",
+    "parent": "p-0280",
+    "anonymous": true
+  },
+  {
+    "id": "p-0281",
+    "name": "Алёна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0281-c01",
+    "name": "",
+    "parent": "p-0281",
+    "anonymous": true
+  },
+  {
+    "id": "p-0282",
+    "name": "Антон",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0282-c01",
+    "name": "",
+    "parent": "p-0282",
+    "anonymous": true
+  },
+  {
+    "id": "p-0283",
+    "name": "Евгения",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0283-c01",
+    "name": "",
+    "parent": "p-0283",
+    "anonymous": true
+  },
+  {
+    "id": "p-0284",
+    "name": "Роман",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0284-c01",
+    "name": "",
+    "parent": "p-0284",
+    "anonymous": true
+  },
+  {
+    "id": "p-0285",
+    "name": "Василий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0285-c01",
+    "name": "",
+    "parent": "p-0285",
+    "anonymous": true
+  },
+  {
+    "id": "p-0286",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0286-c01",
+    "name": "",
+    "parent": "p-0286",
+    "anonymous": true
+  },
+  {
+    "id": "p-0287",
+    "name": "Alina",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0287-c01",
+    "name": "",
+    "parent": "p-0287",
+    "anonymous": true
+  },
+  {
+    "id": "p-0288",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0288-c01",
+    "name": "",
+    "parent": "p-0288",
+    "anonymous": true
+  },
+  {
+    "id": "p-0289",
+    "name": "Владимир",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0289-c01",
+    "name": "",
+    "parent": "p-0289",
+    "anonymous": true
+  },
+  {
+    "id": "p-0290",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0290-c01",
+    "name": "",
+    "parent": "p-0290",
+    "anonymous": true
+  },
+  {
+    "id": "p-0291",
+    "name": "Станислав",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0291-c01",
+    "name": "",
+    "parent": "p-0291",
+    "anonymous": true
+  },
+  {
+    "id": "p-0292",
+    "name": "Марина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0292-c01",
+    "name": "",
+    "parent": "p-0292",
+    "anonymous": true
+  },
+  {
+    "id": "p-0293",
+    "name": "Анастасия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0293-c01",
+    "name": "",
+    "parent": "p-0293",
+    "anonymous": true
+  },
+  {
+    "id": "p-0294",
+    "name": "Kaiyrzhan",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0294-c01",
+    "name": "",
+    "parent": "p-0294",
+    "anonymous": true
+  },
+  {
+    "id": "p-0295",
+    "name": "Евгений",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0295-c01",
+    "name": "",
+    "parent": "p-0295",
+    "anonymous": true
+  },
+  {
+    "id": "p-0296",
+    "name": "Яна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0296-c01",
+    "name": "",
+    "parent": "p-0296",
+    "anonymous": true
+  },
+  {
+    "id": "p-0297",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0297-c01",
+    "name": "",
+    "parent": "p-0297",
+    "anonymous": true
+  },
+  {
+    "id": "p-0298",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0298-c01",
+    "name": "",
+    "parent": "p-0298",
+    "anonymous": true
+  },
+  {
+    "id": "p-0299",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0299-c01",
+    "name": "",
+    "parent": "p-0299",
+    "anonymous": true
+  },
+  {
+    "id": "p-0300",
+    "name": "Константин",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0300-c01",
+    "name": "",
+    "parent": "p-0300",
+    "anonymous": true
+  },
+  {
+    "id": "p-0301",
+    "name": "Евгений",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0301-c01",
+    "name": "",
+    "parent": "p-0301",
+    "anonymous": true
+  },
+  {
+    "id": "p-0302",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0302-c01",
+    "name": "",
+    "parent": "p-0302",
+    "anonymous": true
+  },
+  {
+    "id": "p-0303",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0303-c01",
+    "name": "",
+    "parent": "p-0303",
+    "anonymous": true
+  },
+  {
+    "id": "p-0304",
+    "name": "Станислав",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0304-c01",
+    "name": "",
+    "parent": "p-0304",
+    "anonymous": true
+  },
+  {
+    "id": "p-0305",
+    "name": "Анастасия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0305-c01",
+    "name": "",
+    "parent": "p-0305",
+    "anonymous": true
+  },
+  {
+    "id": "p-0306",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0306-c01",
+    "name": "",
+    "parent": "p-0306",
+    "anonymous": true
+  },
+  {
+    "id": "p-0307",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0307-c01",
+    "name": "",
+    "parent": "p-0307",
+    "anonymous": true
+  },
+  {
+    "id": "p-0308",
+    "name": "Василий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0308-c01",
+    "name": "",
+    "parent": "p-0308",
+    "anonymous": true
+  },
+  {
+    "id": "p-0309",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0309-c01",
+    "name": "",
+    "parent": "p-0309",
+    "anonymous": true
+  },
+  {
+    "id": "p-0310",
+    "name": "Егор",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0310-c01",
+    "name": "",
+    "parent": "p-0310",
+    "anonymous": true
+  },
+  {
+    "id": "p-0311",
+    "name": "Ararat",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0311-c01",
+    "name": "",
+    "parent": "p-0311",
+    "anonymous": true
+  },
+  {
+    "id": "p-0312",
+    "name": "Евгений",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0312-c01",
+    "name": "",
+    "parent": "p-0312",
+    "anonymous": true
+  },
+  {
+    "id": "p-0313",
+    "name": "Евгений",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0313-c01",
+    "name": "",
+    "parent": "p-0313",
+    "anonymous": true
+  },
+  {
+    "id": "p-0314",
+    "name": "Игорь",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0314-c01",
+    "name": "",
+    "parent": "p-0314",
+    "anonymous": true
+  },
+  {
+    "id": "p-0315",
+    "name": "Павел",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0315-c01",
+    "name": "",
+    "parent": "p-0315",
+    "anonymous": true
+  },
+  {
+    "id": "p-0316",
+    "name": "Светлана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0316-c01",
+    "name": "",
+    "parent": "p-0316",
+    "anonymous": true
+  },
+  {
+    "id": "p-0317",
+    "name": "Роман",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0317-c01",
+    "name": "",
+    "parent": "p-0317",
+    "anonymous": true
+  },
+  {
+    "id": "p-0318",
+    "name": "Олег",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0318-c01",
+    "name": "",
+    "parent": "p-0318",
+    "anonymous": true
+  },
+  {
+    "id": "p-0319",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0319-c01",
+    "name": "",
+    "parent": "p-0319",
+    "anonymous": true
+  },
+  {
+    "id": "p-0320",
+    "name": "Дарья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0320-c01",
+    "name": "",
+    "parent": "p-0320",
+    "anonymous": true
+  },
+  {
+    "id": "p-0321",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0321-c01",
+    "name": "",
+    "parent": "p-0321",
+    "anonymous": true
+  },
+  {
+    "id": "p-0322",
+    "name": "Генрих",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0322-c01",
+    "name": "",
+    "parent": "p-0322",
+    "anonymous": true
+  },
+  {
+    "id": "p-0323",
+    "name": "Евгений",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0323-c01",
+    "name": "",
+    "parent": "p-0323",
+    "anonymous": true
+  },
+  {
+    "id": "p-0324",
+    "name": "Олег",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0324-c01",
+    "name": "",
+    "parent": "p-0324",
+    "anonymous": true
+  },
+  {
+    "id": "p-0325",
+    "name": "Катя",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0325-c01",
+    "name": "",
+    "parent": "p-0325",
+    "anonymous": true
+  },
+  {
+    "id": "p-0326",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0326-c01",
+    "name": "",
+    "parent": "p-0326",
+    "anonymous": true
+  },
+  {
+    "id": "p-0326-c02",
+    "name": "",
+    "parent": "p-0326",
+    "anonymous": true
+  },
+  {
+    "id": "p-0327",
+    "name": "Майя",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0327-c01",
+    "name": "",
+    "parent": "p-0327",
+    "anonymous": true
+  },
+  {
+    "id": "p-0327-c02",
+    "name": "",
+    "parent": "p-0327",
+    "anonymous": true
+  },
+  {
+    "id": "p-0327-c03",
+    "name": "",
+    "parent": "p-0327",
+    "anonymous": true
+  },
+  {
+    "id": "p-0328",
+    "name": "Олег",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0328-c01",
+    "name": "",
+    "parent": "p-0328",
+    "anonymous": true
+  },
+  {
+    "id": "p-0329",
+    "name": "Сергей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0329-c01",
+    "name": "",
+    "parent": "p-0329",
+    "anonymous": true
+  },
+  {
+    "id": "p-0330",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0330-c01",
+    "name": "",
+    "parent": "p-0330",
+    "anonymous": true
+  },
+  {
+    "id": "p-0331",
+    "name": "Валерия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0331-c01",
+    "name": "",
+    "parent": "p-0331",
+    "anonymous": true
+  },
+  {
+    "id": "p-0332",
+    "name": "Галина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0332-c01",
+    "name": "",
+    "parent": "p-0332",
+    "anonymous": true
+  },
+  {
+    "id": "p-0333",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0333-c01",
+    "name": "",
+    "parent": "p-0333",
+    "anonymous": true
+  },
+  {
+    "id": "p-0334",
+    "name": "Надежда",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0334-c01",
+    "name": "",
+    "parent": "p-0334",
+    "anonymous": true
+  },
+  {
+    "id": "p-0335",
+    "name": "Лена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0335-c01",
+    "name": "",
+    "parent": "p-0335",
+    "anonymous": true
+  },
+  {
+    "id": "p-0335-c02",
+    "name": "",
+    "parent": "p-0335",
+    "anonymous": true
+  },
+  {
+    "id": "p-0335-c03",
+    "name": "",
+    "parent": "p-0335",
+    "anonymous": true
+  },
+  {
+    "id": "p-0336",
+    "name": "Максим",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0336-c01",
+    "name": "",
+    "parent": "p-0336",
+    "anonymous": true
+  },
+  {
+    "id": "p-0336-c02",
+    "name": "",
+    "parent": "p-0336",
+    "anonymous": true
+  },
+  {
+    "id": "p-0337",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0337-c01",
+    "name": "",
+    "parent": "p-0337",
+    "anonymous": true
+  },
+  {
+    "id": "p-0337-c02",
+    "name": "",
+    "parent": "p-0337",
+    "anonymous": true
+  },
+  {
+    "id": "p-0338",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0338-c01",
+    "name": "",
+    "parent": "p-0338",
+    "anonymous": true
+  },
+  {
+    "id": "p-0338-c02",
+    "name": "",
+    "parent": "p-0338",
+    "anonymous": true
+  },
+  {
+    "id": "p-0339",
+    "name": "Андрей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0339-c01",
+    "name": "",
+    "parent": "p-0339",
+    "anonymous": true
+  },
+  {
+    "id": "p-0339-c02",
+    "name": "",
+    "parent": "p-0339",
+    "anonymous": true
+  },
+  {
+    "id": "p-0340",
+    "name": "Илья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0340-c01",
+    "name": "",
+    "parent": "p-0340",
+    "anonymous": true
+  },
+  {
+    "id": "p-0340-c02",
+    "name": "",
+    "parent": "p-0340",
+    "anonymous": true
+  },
+  {
+    "id": "p-0341",
+    "name": "Судур",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0341-c01",
+    "name": "",
+    "parent": "p-0341",
+    "anonymous": true
+  },
+  {
+    "id": "p-0341-c02",
+    "name": "",
+    "parent": "p-0341",
+    "anonymous": true
+  },
+  {
+    "id": "p-0342",
+    "name": "Андрей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0342-c01",
+    "name": "",
+    "parent": "p-0342",
+    "anonymous": true
+  },
+  {
+    "id": "p-0342-c02",
+    "name": "",
+    "parent": "p-0342",
+    "anonymous": true
+  },
+  {
+    "id": "p-0343",
+    "name": "Роман",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0343-c01",
+    "name": "",
+    "parent": "p-0343",
+    "anonymous": true
+  },
+  {
+    "id": "p-0343-c02",
+    "name": "",
+    "parent": "p-0343",
+    "anonymous": true
+  },
+  {
+    "id": "p-0343-c03",
+    "name": "",
+    "parent": "p-0343",
+    "anonymous": true
+  },
+  {
+    "id": "p-0343-c04",
+    "name": "",
+    "parent": "p-0343",
+    "anonymous": true
+  },
+  {
+    "id": "p-0344",
+    "name": "Евгения",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0344-c01",
+    "name": "",
+    "parent": "p-0344",
+    "anonymous": true
+  },
+  {
+    "id": "p-0344-c02",
+    "name": "",
+    "parent": "p-0344",
+    "anonymous": true
+  },
+  {
+    "id": "p-0345",
+    "name": "Юлия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0345-c01",
+    "name": "",
+    "parent": "p-0345",
+    "anonymous": true
+  },
+  {
+    "id": "p-0345-c02",
+    "name": "",
+    "parent": "p-0345",
+    "anonymous": true
+  },
+  {
+    "id": "p-0346",
+    "name": "Инна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0346-c01",
+    "name": "",
+    "parent": "p-0346",
+    "anonymous": true
+  },
+  {
+    "id": "p-0347",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0347-c01",
+    "name": "",
+    "parent": "p-0347",
+    "anonymous": true
+  },
+  {
+    "id": "p-0348",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0348-c01",
+    "name": "",
+    "parent": "p-0348",
+    "anonymous": true
+  },
+  {
+    "id": "p-0349",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0349-c01",
+    "name": "",
+    "parent": "p-0349",
+    "anonymous": true
+  },
+  {
+    "id": "p-0350",
+    "name": "Олег",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0350-c01",
+    "name": "",
+    "parent": "p-0350",
+    "anonymous": true
+  },
+  {
+    "id": "p-0351",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0351-c01",
+    "name": "",
+    "parent": "p-0351",
+    "anonymous": true
+  },
+  {
+    "id": "p-0352",
+    "name": "Виктория",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0352-c01",
+    "name": "",
+    "parent": "p-0352",
+    "anonymous": true
+  },
+  {
+    "id": "p-0353",
+    "name": "Юлия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0353-c01",
+    "name": "",
+    "parent": "p-0353",
+    "anonymous": true
+  },
+  {
+    "id": "p-0354",
+    "name": "Elena",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0354-c01",
+    "name": "",
+    "parent": "p-0354",
+    "anonymous": true
+  },
+  {
+    "id": "p-0355",
+    "name": "Алексей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0355-c01",
+    "name": "",
+    "parent": "p-0355",
+    "anonymous": true
+  },
+  {
+    "id": "p-0356",
+    "name": "Маргарита",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0356-c01",
+    "name": "",
+    "parent": "p-0356",
+    "anonymous": true
+  },
+  {
+    "id": "p-0357",
+    "name": "Сергей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0357-c01",
+    "name": "",
+    "parent": "p-0357",
+    "anonymous": true
+  },
+  {
+    "id": "p-0358",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0358-c01",
+    "name": "",
+    "parent": "p-0358",
+    "anonymous": true
+  },
+  {
+    "id": "p-0359",
+    "name": "Катя",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0359-c01",
+    "name": "",
+    "parent": "p-0359",
+    "anonymous": true
+  },
+  {
+    "id": "p-0360",
+    "name": "Александра",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0360-c01",
+    "name": "",
+    "parent": "p-0360",
+    "anonymous": true
+  },
+  {
+    "id": "p-0361",
+    "name": "Виктория",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0361-c01",
+    "name": "",
+    "parent": "p-0361",
+    "anonymous": true
+  },
+  {
+    "id": "p-0361-c02",
+    "name": "",
+    "parent": "p-0361",
+    "anonymous": true
+  },
+  {
+    "id": "p-0362",
+    "name": "Яна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0362-c01",
+    "name": "",
+    "parent": "p-0362",
+    "anonymous": true
+  },
+  {
+    "id": "p-0363",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0363-c01",
+    "name": "",
+    "parent": "p-0363",
+    "anonymous": true
+  },
+  {
+    "id": "p-0364",
+    "name": "Ирина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0364-c01",
+    "name": "",
+    "parent": "p-0364",
+    "anonymous": true
+  },
+  {
+    "id": "p-0365",
+    "name": "Алина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0365-c01",
+    "name": "",
+    "parent": "p-0365",
+    "anonymous": true
+  },
+  {
+    "id": "p-0366",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0366-c01",
+    "name": "",
+    "parent": "p-0366",
+    "anonymous": true
+  },
+  {
+    "id": "p-0367",
+    "name": "Нина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0367-c01",
+    "name": "",
+    "parent": "p-0367",
+    "anonymous": true
+  },
+  {
+    "id": "p-0367-c02",
+    "name": "",
+    "parent": "p-0367",
+    "anonymous": true
+  },
+  {
+    "id": "p-0368",
+    "name": "Светлана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0368-c01",
+    "name": "",
+    "parent": "p-0368",
+    "anonymous": true
+  },
+  {
+    "id": "p-0369",
+    "name": "Юлия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0369-c01",
+    "name": "",
+    "parent": "p-0369",
+    "anonymous": true
+  },
+  {
+    "id": "p-0369-c02",
+    "name": "",
+    "parent": "p-0369",
+    "anonymous": true
+  },
+  {
+    "id": "p-0370",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0370-c01",
+    "name": "",
+    "parent": "p-0370",
+    "anonymous": true
+  },
+  {
+    "id": "p-0370-c02",
+    "name": "",
+    "parent": "p-0370",
+    "anonymous": true
+  },
+  {
+    "id": "p-0371",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0371-c01",
+    "name": "",
+    "parent": "p-0371",
+    "anonymous": true
+  },
+  {
+    "id": "p-0371-c02",
+    "name": "",
+    "parent": "p-0371",
+    "anonymous": true
+  },
+  {
+    "id": "p-0372",
+    "name": "Maria",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0372-c01",
+    "name": "",
+    "parent": "p-0372",
+    "anonymous": true
+  },
+  {
+    "id": "p-0373",
+    "name": "Anastasia",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0373-c01",
+    "name": "",
+    "parent": "p-0373",
+    "anonymous": true
+  },
+  {
+    "id": "p-0374",
+    "name": "Эльвин",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0374-c01",
+    "name": "",
+    "parent": "p-0374",
+    "anonymous": true
+  },
+  {
+    "id": "p-0375",
+    "name": "Софья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0375-c01",
+    "name": "",
+    "parent": "p-0375",
+    "anonymous": true
+  },
+  {
+    "id": "p-0376",
+    "name": "Сергей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0376-c01",
+    "name": "",
+    "parent": "p-0376",
+    "anonymous": true
+  },
+  {
+    "id": "p-0377",
+    "name": "Серафима",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0377-c01",
+    "name": "",
+    "parent": "p-0377",
+    "anonymous": true
+  },
+  {
+    "id": "p-0378",
+    "name": "Роман",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0378-c01",
+    "name": "",
+    "parent": "p-0378",
+    "anonymous": true
+  },
+  {
+    "id": "p-0379",
+    "name": "Оксана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0379-c01",
+    "name": "",
+    "parent": "p-0379",
+    "anonymous": true
+  },
+  {
+    "id": "p-0380",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0380-c01",
+    "name": "",
+    "parent": "p-0380",
+    "anonymous": true
+  },
+  {
+    "id": "p-0381",
+    "name": "Наталья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0381-c01",
+    "name": "",
+    "parent": "p-0381",
+    "anonymous": true
+  },
+  {
+    "id": "p-0382",
+    "name": "Михаил",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0382-c01",
+    "name": "",
+    "parent": "p-0382",
+    "anonymous": true
+  },
+  {
+    "id": "p-0383",
+    "name": "Зиновий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0383-c01",
+    "name": "",
+    "parent": "p-0383",
+    "anonymous": true
+  },
+  {
+    "id": "p-0384",
+    "name": "Елена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0384-c01",
+    "name": "",
+    "parent": "p-0384",
+    "anonymous": true
+  },
+  {
+    "id": "p-0385",
+    "name": "Анастасия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0385-c01",
+    "name": "",
+    "parent": "p-0385",
+    "anonymous": true
+  },
+  {
+    "id": "p-0386",
+    "name": "Александр",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0386-c01",
+    "name": "",
+    "parent": "p-0386",
+    "anonymous": true
+  },
+  {
+    "id": "p-0387",
+    "name": "Мария",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0387-c01",
+    "name": "",
+    "parent": "p-0387",
+    "anonymous": true
+  },
+  {
+    "id": "p-0387-c02",
+    "name": "",
+    "parent": "p-0387",
+    "anonymous": true
+  },
+  {
+    "id": "p-0387-c03",
+    "name": "",
+    "parent": "p-0387",
+    "anonymous": true
+  },
+  {
+    "id": "p-0388",
+    "name": "Сергей",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0388-c01",
+    "name": "",
+    "parent": "p-0388",
+    "anonymous": true
+  },
+  {
+    "id": "p-0389",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0389-c01",
+    "name": "",
+    "parent": "p-0389",
+    "anonymous": true
+  },
+  {
+    "id": "p-0390",
+    "name": "Лена",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0390-c01",
+    "name": "",
+    "parent": "p-0390",
+    "anonymous": true
+  },
+  {
+    "id": "p-0391",
+    "name": "Светлана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0391-c01",
+    "name": "",
+    "parent": "p-0391",
+    "anonymous": true
+  },
+  {
+    "id": "p-0392",
+    "name": "Анна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0392-c01",
+    "name": "",
+    "parent": "p-0392",
+    "anonymous": true
+  },
+  {
+    "id": "p-0393",
+    "name": "Евгений",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0393-c01",
+    "name": "",
+    "parent": "p-0393",
+    "anonymous": true
+  },
+  {
+    "id": "p-0394",
+    "name": "Тина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0394-c01",
+    "name": "",
+    "parent": "p-0394",
+    "anonymous": true
+  },
+  {
+    "id": "p-0395",
+    "name": "Татьяна",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0395-c01",
+    "name": "",
+    "parent": "p-0395",
+    "anonymous": true
+  },
+  {
+    "id": "p-0396",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0396-c01",
+    "name": "",
+    "parent": "p-0396",
+    "anonymous": true
+  },
+  {
+    "id": "p-0397",
+    "name": "Ольга",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0397-c01",
+    "name": "",
+    "parent": "p-0397",
+    "anonymous": true
+  },
+  {
+    "id": "p-0398",
+    "name": "Николай",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0398-c01",
+    "name": "",
+    "parent": "p-0398",
+    "anonymous": true
+  },
+  {
+    "id": "p-0399",
+    "name": "Наталия",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0399-c01",
+    "name": "",
+    "parent": "p-0399",
+    "anonymous": true
+  },
+  {
+    "id": "p-0400",
+    "name": "Игорь",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0400-c01",
+    "name": "",
+    "parent": "p-0400",
+    "anonymous": true
+  },
+  {
+    "id": "p-0401",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0401-c01",
+    "name": "",
+    "parent": "p-0401",
+    "anonymous": true
+  },
+  {
+    "id": "p-0402",
+    "name": "Екатерина",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0402-c01",
+    "name": "",
+    "parent": "p-0402",
+    "anonymous": true
+  },
+  {
+    "id": "p-0403",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0403-c01",
+    "name": "",
+    "parent": "p-0403",
+    "anonymous": true
+  },
+  {
+    "id": "p-0404",
+    "name": "Диана",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0404-c01",
+    "name": "",
+    "parent": "p-0404",
+    "anonymous": true
+  },
+  {
+    "id": "p-0405",
+    "name": "Дарья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0405-c01",
+    "name": "",
+    "parent": "p-0405",
+    "anonymous": true
+  },
+  {
+    "id": "p-0406",
+    "name": "Дарья",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0406-c01",
+    "name": "",
+    "parent": "p-0406",
+    "anonymous": true
+  },
+  {
+    "id": "p-0407",
+    "name": "Гуля",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0407-c01",
+    "name": "",
+    "parent": "p-0407",
+    "anonymous": true
+  },
+  {
+    "id": "p-0408",
+    "name": "Вадим",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0408-c01",
+    "name": "",
+    "parent": "p-0408",
+    "anonymous": true
+  },
+  {
+    "id": "p-0409",
+    "name": "Антон",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0409-c01",
+    "name": "",
+    "parent": "p-0409",
+    "anonymous": true
+  },
+  {
+    "id": "p-0410",
+    "name": "Антон",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0410-c01",
+    "name": "",
+    "parent": "p-0410",
+    "anonymous": true
+  },
+  {
+    "id": "p-0411",
+    "name": "Алибек",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0411-c01",
+    "name": "",
+    "parent": "p-0411",
+    "anonymous": true
+  },
+  {
+    "id": "p-0412",
+    "name": "Дмитрий",
+    "parent": "physicl"
+  },
+  {
+    "id": "p-0412-c01",
+    "name": "",
+    "parent": "p-0412",
+    "anonymous": true
+  }
+],
+};
+
+(function buildGraph() {
+  const D = window.DATA;
+  const byId = new Map();
+  const center = { ...D.center, depth: 0, children: [], isCenter: true };
+  byId.set(center.id, center);
+  for (const p of D.participants) byId.set(p.id, { ...p, children: [] });
+  for (const p of D.participants) {
+    const node = byId.get(p.id);
+    const parent = byId.get(p.parent);
+    parent.children.push(node);
+    node.parentRef = parent;
+  }
+  const queue = [center];
+  while (queue.length) {
+    const n = queue.shift();
+    for (const c of n.children) { c.depth = n.depth + 1; queue.push(c); }
+  }
+  function countDescendants(n) {
+    let count = n.children.length;
+    for (const c of n.children) count += countDescendants(c);
+    n.descendants = count;
+    return count;
+  }
+  countDescendants(center);
+  const nodes = [center, ...D.participants.map(p => byId.get(p.id))];
+  const links = D.participants.map(p => ({ source: byId.get(p.parent), target: byId.get(p.id) }));
+  D.graph = { nodes, links, byId, center };
+})();
+
+</script>
+  <script>
+// Раскладки узлов для двух активных оболочек: Созвездие и Галактика.
+// Возвращают {x, y} в локальной системе координат с центром в (0,0).
+
+(function () {
+  const G = window.DATA.graph;
+  const nodes = G.nodes;
+
+  function groupByDepth() {
+    const byDepth = new Map();
+    for (const n of nodes) {
+      if (!byDepth.has(n.depth)) byDepth.set(n.depth, []);
+      byDepth.get(n.depth).push(n);
+    }
+    return byDepth;
+  }
+
+  // ——— Радиальная раскладка с секторами для Созвездия ———
+  function radialLayout({ radii, jitter = 0 } = {}) {
+    const pos = {};
+    const byDepth = groupByDepth();
+    pos[G.center.id] = { x: 0, y: 0 };
+
+    for (const [depth, arr] of byDepth.entries()) {
+      if (depth === 0) continue;
+      const r = radii[depth] ?? (radii[radii.length - 1] + 220 * (depth - radii.length + 1));
+
+      if (depth === 1) {
+        const n = arr.length;
+        arr.forEach((node, i) => {
+          const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
+          node._sectorAngle = angle;
+          node._sectorWidth = (Math.PI * 2) / n;
+          // Кто кого привёл — заметно дальше от центра, чтобы выделить
+          const kids = node.children ? node.children.length : 0;
+          const bump = kids > 0 ? Math.min(260, 40 + kids * 80) : 0;
+          const nodeR = r + bump;
+          pos[node.id] = {
+            x: Math.cos(angle) * nodeR + (Math.random() - 0.5) * jitter,
+            y: Math.sin(angle) * nodeR + (Math.random() - 0.5) * jitter,
+            angle, radius: nodeR,
+          };
+        });
+      } else {
+        const parents = [...new Set(arr.map(n => n.parentRef))];
+        for (const parent of parents) {
+          const kids = parent.children;
+          const parentAngle = parent._sectorAngle ?? Math.atan2(pos[parent.id].y, pos[parent.id].x);
+          const parentSector = parent._sectorWidth ?? Math.PI / 3;
+          const parentR = pos[parent.id]?.radius ?? r;
+          // Дети сидят «за» своим родителем — чтобы виден был вектор наружу
+          const kidR = Math.max(r, parentR + 200);
+          const halfSpread = Math.min(parentSector * 0.6, 0.85);
+          kids.forEach((kid, i) => {
+            const t = kids.length === 1 ? 0 : (i / (kids.length - 1)) - 0.5;
+            const angle = parentAngle + t * halfSpread;
+            kid._sectorAngle = angle;
+            kid._sectorWidth = (parentSector / kids.length) * 0.9;
+            pos[kid.id] = {
+              x: Math.cos(angle) * kidR + (Math.random() - 0.5) * jitter,
+              y: Math.sin(angle) * kidR + (Math.random() - 0.5) * jitter,
+              angle, radius: kidR,
+            };
+          });
+        }
+      }
+    }
+    return pos;
+  }
+
+  // Созвездие — разнесено широко, чтобы подписи читались
+  const starsPos = radialLayout({ radii: [0, 340, 620, 880], jitter: 26 });
+
+  // ——— Тиры по количеству рефералов ———
+  // Эти константы продублированы в skins.js (как nameTier) — синхронизировать вместе.
+  function nameTier(n) {
+    const d = n.descendants || 0;
+    if (d >= 4) return 'xl';
+    if (d === 3) return 'l';
+    if (d === 2) return 'm';
+    return 's';                 // d === 1 (или 0, если у участника не было ветвей)
+  }
+
+  // Детерминированный pseudo-random на основе строки — чтобы раскладка
+  // не дёргалась между перезапусками, как с Math.random().
+  function hashRand(seed, i) {
+    let h = 2166136261 >>> 0;
+    const s = seed + ':' + i;
+    for (let k = 0; k < s.length; k++) {
+      h ^= s.charCodeAt(k);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return (h % 10000) / 10000;
+  }
+
+  // ——— Галактика: тиры по кольцам ———
+  // L1 — концентрические кольца, инварианты:
+  //   • XL (≥4 реф.) — внутреннее кольцо, имена всегда читаемы без зума.
+  //   • L (=3)       — следующее.
+  //   • M (=2)       — два средних кольца.
+  //   • S (=1)       — несколько внешних колец, имена появляются при зуме.
+  // L2 (анонимные ветви) — на орбите вокруг своего родителя (наружу от центра).
+  function galaxyLayout() {
+    const pos = { [G.center.id]: { x: 0, y: 0 } };
+    const level1 = nodes.filter(n => n.depth === 1);
+
+    const tiers = { xl: [], l: [], m: [], s: [] };
+    for (const n of level1) {
+      n._tier = nameTier(n);
+      tiers[n._tier].push(n);
+    }
+
+    function placeRing(arr, baseR, jitter = 0, phaseOffset = 0) {
+      const N = arr.length;
+      if (N === 0) return;
+      arr.forEach((n, i) => {
+        const angle = phaseOffset + (i / N) * Math.PI * 2;
+        const r = baseR + (hashRand('r', n.id) - 0.5) * jitter;
+        pos[n.id] = { x: Math.cos(angle) * r, y: Math.sin(angle) * r, angle, radius: r };
+      });
+    }
+
+    // Heroes: внутренние кольца. Используем «золотое» смещение начальной фазы
+    // между кольцами — соседи разных колец не выстраиваются в строгий радиальный
+    // луч, что визуально просторнее.
+    placeRing(tiers.xl, 240,   0, 0);
+    placeRing(tiers.l,  440,  20, Math.PI / 7);
+    // M — два кольца, чтобы 49 узлов не теснились.
+    const mHalf1 = tiers.m.slice(0, Math.ceil(tiers.m.length / 2));
+    const mHalf2 = tiers.m.slice(Math.ceil(tiers.m.length / 2));
+    placeRing(mHalf1, 660, 30, 0);
+    placeRing(mHalf2, 800, 30, Math.PI / mHalf2.length);
+    // S — 4 внешних кольца по ~86 узлов.
+    const sChunks = [];
+    const PER = Math.ceil(tiers.s.length / 4);
+    for (let i = 0; i < tiers.s.length; i += PER) sChunks.push(tiers.s.slice(i, i + PER));
+    let baseR = 1020;
+    sChunks.forEach((chunk, idx) => {
+      placeRing(chunk, baseR, 50, (idx * Math.PI) / 11);
+      baseR += 180;
+    });
+
+    // L2 анонимные — равномерная орбита вокруг родителя, наружу от центра.
+    for (const l1 of level1) {
+      const kids = l1.children;
+      if (!kids.length) continue;
+      const parent = pos[l1.id];
+      const tier = l1._tier;
+      // Радиус орбиты: больше для крупных героев, меньше для мелких.
+      const orbitR = tier === 'xl' ? 95 : tier === 'l' ? 78 : tier === 'm' ? 62 : 48;
+      // «Конусом» наружу: середина веера направлена прочь от центра.
+      const outward = parent.angle;
+      const spread = kids.length === 1 ? 0 : Math.min(Math.PI * 0.55, kids.length * 0.18);
+      kids.forEach((kid, i) => {
+        const tkid = kids.length === 1 ? 0 : (i / (kids.length - 1)) - 0.5;
+        const theta = outward + tkid * spread;
+        pos[kid.id] = {
+          x: parent.x + Math.cos(theta) * orbitR,
+          y: parent.y + Math.sin(theta) * orbitR,
+          angle: theta, radius: orbitR,
+        };
+      });
+    }
+
+    return pos;
+  }
+  const galaxyPos = galaxyLayout();
+
+  window.LAYOUTS = {
+    stars: starsPos,
+    galaxy: galaxyPos,
+  };
+})();
+
+</script>
+  <script>
+// Две оболочки: Созвездие и Галактика. Одни и те же дифракционные звёзды.
+// API оболочки:
+//   drawBackground(ctx, w, h, t, state)
+//   drawLink(ctx, src, tgt, t, state)
+//   drawNode(ctx, node, t, state)
+//   nodeRadius(node)
+//   drawPreLayer?(ctx, t, state)  — рисует под узлами в world-space
+
+(function () {
+  const G = window.DATA.graph;
+  const TAU = Math.PI * 2;
+
+  // ———— Helpers ————
+
+  function nodeScale(n) {
+    if (n.isCenter) return 2.8;
+    const d = n.descendants || 0;
+    if (d === 0) return 0.45; // листья — существенно меньше рефереров
+    return 1.0 + Math.log2(1 + d) * 0.7; // 1 привёл → 1.7, 2 → 2.11, 5 → 2.81
+  }
+
+  function drawText(ctx, text, x, y, { size = 11, color = 'rgba(255,255,255,0.75)', weight = 500, align = 'center', baseline = 'middle', shadow = null, alpha = 1 } = {}) {
+    if (alpha <= 0.02) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `${weight} ${size}px Inter, -apple-system, Helvetica, Arial, sans-serif`;
+    ctx.textAlign = align;
+    ctx.textBaseline = baseline;
+    if (shadow) {
+      ctx.shadowColor = shadow;
+      ctx.shadowBlur = 8;
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  // ——— Тиры шрифтов для имён ———
+  // tier берётся из layouts.js (поле n._tier). Размер компенсируется зумом, чтобы
+  // на экране имя было примерно одинакового CSS-размера независимо от приближения,
+  // НО ограничен sizeMax — иначе при сильном zoom-out надписи раздуваются и
+  // сталкиваются. Альфа имеет окно видимости [fadeInStart..fadeInEnd]: ниже —
+  // имя гаснет (приоритет уходит к центру), выше — полностью видно.
+  const TIER_CONFIG = {
+    xl: { sizeBase: 22, sizeMin: 18, sizeMax: 26, fadeInStart: 0.42, fadeInEnd: 0.55, weight: 700 },
+    l:  { sizeBase: 16, sizeMin: 14, sizeMax: 19, fadeInStart: 0.55, fadeInEnd: 0.70, weight: 600 },
+    m:  { sizeBase: 12, sizeMin: 11, sizeMax: 14, fadeInStart: 0.95, fadeInEnd: 1.30, weight: 500 },
+    s:  { sizeBase: 10, sizeMin: 10, sizeMax: 12, fadeInStart: 1.55, fadeInEnd: 2.00, weight: 500 },
+  };
+
+  function tierAlpha(tier, scale, hovered) {
+    if (hovered) return 1;
+    const cfg = TIER_CONFIG[tier];
+    if (!cfg) return 0;
+    if (scale >= cfg.fadeInEnd) return 1;
+    if (scale <= cfg.fadeInStart) return 0;
+    return (scale - cfg.fadeInStart) / (cfg.fadeInEnd - cfg.fadeInStart);
+  }
+
+  function tierFontSize(tier, scale) {
+    const cfg = TIER_CONFIG[tier];
+    if (!cfg) return 11;
+    const compensated = cfg.sizeBase / Math.max(0.5, scale);
+    return Math.min(cfg.sizeMax, Math.max(cfg.sizeMin, compensated));
+  }
+
+  // Подпись под узлом — только имя (мета удалена в новой схеме v6).
+  function drawTierLabel(ctx, n, x, y, alpha, scale, color) {
+    if (alpha <= 0.02) return;
+    const cfg = TIER_CONFIG[n._tier] || TIER_CONFIG.s;
+    const size = tierFontSize(n._tier, scale);
+    drawText(ctx, n.name, x, y, {
+      size, weight: cfg.weight, color, alpha,
+      shadow: n._tier === 'xl' ? 'rgba(255, 200, 250, 0.7)' :
+              n._tier === 'l'  ? 'rgba(255, 220, 255, 0.55)' : null,
+    });
+  }
+
+  // Оптимальный якорь подписи: в направлении от центра графа (чтобы не перекрывать соседей).
+  function labelAnchor(x, y, nodeR, minDist = 18) {
+    const len = Math.hypot(x, y);
+    if (len < 0.001) return { x, y: y + nodeR + minDist }; // у самого центра — просто вниз
+    const ux = x / len, uy = y / len;
+    return { x: x + ux * (nodeR + minDist), y: y + uy * (nodeR + minDist) };
+  }
+
+  // ——— Дифракционная звезда ———
+  function drawDiffractionStar(ctx, cx, cy, coreR, opts = {}) {
+    const {
+      spikeLen = coreR * 6,
+      coreColor = '#ffffff',
+      glowColor = 'rgba(255, 240, 210, 0.95)',
+      spikeWidth = coreR * 0.5,
+      diagonalRatio = 0.45,
+      diagonalAngle = Math.PI / 4,
+    } = opts;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR * 5);
+    halo.addColorStop(0, glowColor);
+    halo.addColorStop(0.3, 'rgba(255, 240, 210, 0.25)');
+    halo.addColorStop(1, 'rgba(255, 240, 210, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreR * 5, 0, TAU);
+    ctx.fill();
+
+    for (let axis = 0; axis < 2; axis++) {
+      const horz = axis === 0;
+      const grad = horz
+        ? ctx.createLinearGradient(cx - spikeLen, cy, cx + spikeLen, cy)
+        : ctx.createLinearGradient(cx, cy - spikeLen, cx, cy + spikeLen);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      grad.addColorStop(0.5, glowColor);
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      if (horz) {
+        ctx.beginPath();
+        ctx.moveTo(cx - spikeLen, cy);
+        ctx.lineTo(cx, cy - spikeWidth / 2);
+        ctx.lineTo(cx + spikeLen, cy);
+        ctx.lineTo(cx, cy + spikeWidth / 2);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - spikeLen);
+        ctx.lineTo(cx - spikeWidth / 2, cy);
+        ctx.lineTo(cx, cy + spikeLen);
+        ctx.lineTo(cx + spikeWidth / 2, cy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(diagonalAngle);
+    const diagLen = spikeLen * diagonalRatio;
+    const diagW = spikeWidth * 0.7;
+    for (let axis = 0; axis < 2; axis++) {
+      const horz = axis === 0;
+      const grad = horz
+        ? ctx.createLinearGradient(-diagLen, 0, diagLen, 0)
+        : ctx.createLinearGradient(0, -diagLen, 0, diagLen);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      grad.addColorStop(0.5, 'rgba(255, 240, 210, 0.7)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      if (horz) {
+        ctx.beginPath();
+        ctx.moveTo(-diagLen, 0);
+        ctx.lineTo(0, -diagW / 2);
+        ctx.lineTo(diagLen, 0);
+        ctx.lineTo(0, diagW / 2);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(0, -diagLen);
+        ctx.lineTo(-diagW / 2, 0);
+        ctx.lineTo(0, diagLen);
+        ctx.lineTo(diagW / 2, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR * 1.6);
+    core.addColorStop(0, coreColor);
+    core.addColorStop(0.4, coreColor);
+    core.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreR * 1.6, 0, TAU);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawLinePulses(ctx, x1, y1, x2, y2, t, options = {}) {
+    const { speed = 0.25, count = 1, color = 'rgba(255,235,170,0.9)', size = 2, offset = 0, glowColor = 'rgba(255,235,170,0.25)' } = options;
+    const dx = x2 - x1, dy = y2 - y1;
+    for (let i = 0; i < count; i++) {
+      const phase = ((t * speed + offset + i / count) % 1);
+      const px = x1 + dx * phase;
+      const py = y1 + dy * phase;
+      // Имитируем свечение второй радиальной заливкой — дешевле shadowBlur
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = glowColor;
+      ctx.beginPath();
+      ctx.arc(px, py, size * 3.5, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(px, py, size, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Кэш процедурных фоновых слоёв + спрайтов звёзд
+  const _bgCache = {};
+
+  // DPR берём в момент создания оффскрин-канваса.
+  // Чтобы спрайт оставался резким и при увеличении через pinch/wheel,
+  // добавляем запас (OVERSAMPLE) сверх физического DPR.
+  function currentDpr() { return Math.max(1, window.devicePixelRatio || 1); }
+  const OVERSAMPLE = 2;
+
+  // Префенд дифракционной звезды в офскрин-канвас: создаём один раз,
+  // потом в drawNode одним drawImage копируем — это в 10+ раз быстрее,
+  // чем каждый кадр пересоздавать градиенты.
+  function getDiffractionSprite(key, opts) {
+    const cacheKey = `sprite_${key}`;
+    if (_bgCache[cacheKey]) return _bgCache[cacheKey];
+    const LOGICAL = 400;               // логический размер (CSS px)
+    const CORE_R = opts.referenceCoreR || 30;
+    const s = currentDpr() * OVERSAMPLE; // внутренний супер-sampling
+    const c = document.createElement('canvas');
+    c.width = Math.round(LOGICAL * s);
+    c.height = Math.round(LOGICAL * s);
+    const sctx = c.getContext('2d');
+    sctx.setTransform(s, 0, 0, s, 0, 0);
+    drawDiffractionStar(sctx, LOGICAL / 2, LOGICAL / 2, CORE_R, opts);
+    const entry = { canvas: c, size: LOGICAL, coreR: CORE_R };
+    _bgCache[cacheKey] = entry;
+    return entry;
+  }
+
+  function drawStarSprite(ctx, sprite, cx, cy, r) {
+    const scale = r / sprite.coreR;
+    const dim = sprite.size * scale;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(sprite.canvas, cx - dim / 2, cy - dim / 2, dim, dim);
+    ctx.restore();
+  }
+  // Возвращает массив статических звёзд [{x,y,r,a,seed}] + хранит их в canvas
+  function cachedStarField(w, h, key, opts) {
+    const dpr = currentDpr();
+    const cacheKey = `${key}_${w}x${h}@${dpr}`;
+    if (_bgCache[cacheKey]) return _bgCache[cacheKey];
+    const off = document.createElement('canvas');
+    off.width = Math.round(w * dpr);
+    off.height = Math.round(h * dpr);
+    const c = off.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = opts.count ?? 260;
+    const stars = [];
+    for (let i = 0; i < count; i++) {
+      const x = Math.random() * w;
+      const y = Math.random() * h;
+      const r = Math.random() * (opts.maxR ?? 1.4) + 0.25;
+      const a = Math.random() * 0.6 + 0.25;
+      stars.push({ x, y, r, a, seed: Math.random() * 1000 });
+      c.fillStyle = opts.color ? opts.color(a) : `rgba(255,255,255,${a * 0.55})`;
+      c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+    }
+    if (opts.bigStars) {
+      for (let i = 0; i < opts.bigStars; i++) {
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        const size = 0.7 + Math.random() * 0.6;
+        drawDiffractionStar(c, x, y, size, {
+          spikeLen: size * (6 + Math.random() * 4),
+          coreColor: '#ffffff',
+          glowColor: opts.bigColor || 'rgba(200, 215, 245, 0.5)',
+          spikeWidth: size * 0.35,
+        });
+      }
+    }
+    // Выбираем подмножество для мерцания на отдельном слое
+    const twinkles = [];
+    for (let i = 0; i < (opts.twinkleCount ?? 50); i++) {
+      twinkles.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: 0.6 + Math.random() * 1.1,
+        seed: Math.random() * 1000,
+      });
+    }
+    const entry = { canvas: off, twinkles, cssW: w, cssH: h };
+    _bgCache[cacheKey] = entry;
+    return entry;
+  }
+
+  function clearBgCache() { for (const k of Object.keys(_bgCache)) delete _bgCache[k]; }
+  window.addEventListener('resize', clearBgCache);
+
+  // =========================================================================
+  // 1. STARS — Созвездие
+  // =========================================================================
+  const stars = {
+    name: 'stars',
+    bgColor: '#020414',
+
+    drawBackground(ctx, w, h, t) {
+      // Вся статичная часть фона (градиент + вуаль + звёздная пыль + крупные звёзды)
+      // рендерится ОДИН раз в офскрин-канвас. Каждый кадр — одно drawImage.
+      const dpr = currentDpr();
+      const bgKey = `stars_bg_${w}x${h}@${dpr}`;
+      let bg = _bgCache[bgKey];
+      if (!bg) {
+        const c = document.createElement('canvas');
+        c.width = Math.round(w * dpr);
+        c.height = Math.round(h * dpr);
+        const bctx = c.getContext('2d');
+        bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const g = bctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.85);
+        g.addColorStop(0, '#0c1940');
+        g.addColorStop(0.35, '#060c22');
+        g.addColorStop(1, '#010209');
+        bctx.fillStyle = g; bctx.fillRect(0, 0, w, h);
+        const veil = bctx.createRadialGradient(w * 0.22, h * 0.45, 0, w * 0.22, h * 0.45, Math.min(w, h) * 0.7);
+        veil.addColorStop(0, 'rgba(80, 120, 220, 0.2)');
+        veil.addColorStop(1, 'rgba(80, 120, 220, 0)');
+        bctx.fillStyle = veil; bctx.fillRect(0, 0, w, h);
+        const field = cachedStarField(w, h, 'stars_field_v3', {
+          count: 340, maxR: 1.5,
+          color: a => `rgba(235, 240, 255, ${a * 0.6})`,
+          bigStars: 14,
+          bigColor: 'rgba(220, 230, 255, 0.88)',
+          twinkleCount: 45,
+        });
+        bctx.drawImage(field.canvas, 0, 0, w, h);
+        bg = { canvas: c, twinkles: field.twinkles };
+        _bgCache[bgKey] = bg;
+      }
+      ctx.drawImage(bg.canvas, 0, 0, w, h);
+
+      // Мерцание — единственная динамическая часть фона
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const tw of bg.twinkles) {
+        const alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.2 + tw.seed));
+        const r = tw.r * (0.8 + 0.5 * Math.sin(t * 1.6 + tw.seed * 0.7));
+        ctx.fillStyle = `rgba(255, 250, 230, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(tw.x, tw.y, r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+
+    drawLink(ctx, src, tgt, t, state) {
+      const s = state.positions.get(src.id);
+      const g = state.positions.get(tgt.id);
+      const grad = ctx.createLinearGradient(s.x, s.y, g.x, g.y);
+      grad.addColorStop(0, 'rgba(255, 230, 190, 0.5)');
+      grad.addColorStop(1, 'rgba(180, 200, 255, 0.18)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(g.x, g.y);
+      ctx.stroke();
+
+      drawLinePulses(ctx, s.x, s.y, g.x, g.y, t, {
+        speed: 0.26, count: 1, color: 'rgba(255, 240, 210, 0.95)',
+        glow: 14, size: 2, offset: tgt.depth * 0.35,
+      });
+    },
+
+    drawNode(ctx, n, t, state) {
+      const p = state.positions.get(n.id);
+      const hovered = state.hoveredId === n.id;
+      const baseR = n.isCenter ? 10 : (4 + nodeScale(n) * 5);
+      const breath = 1 + Math.sin(t * 1.2 + (n.id.charCodeAt(0) || 0) * 0.3) * 0.07;
+      const r = baseR * breath * (hovered ? 1.22 : 1);
+
+      const sprite = n.isCenter
+        ? getDiffractionSprite('stars_center', {
+            referenceCoreR: 28,
+            spikeLen: 28 * 9,
+            coreColor: '#fff7d9',
+            glowColor: 'rgba(255, 225, 160, 0.95)',
+            spikeWidth: 28 * 0.6,
+          })
+        : getDiffractionSprite('stars_normal', {
+            referenceCoreR: 30,
+            spikeLen: 30 * 4.5,
+            coreColor: '#ffffff',
+            glowColor: 'rgba(230, 240, 255, 0.7)',
+            spikeWidth: 30 * 0.5,
+          });
+      drawStarSprite(ctx, sprite, p.x, p.y, r);
+
+      if (n.isCenter) {
+        drawText(ctx, 'Физикл', p.x, p.y + r + 28, { size: 15, weight: 600, color: '#ffd48a', shadow: 'rgba(255,200,120,0.7)' });
+        drawText(ctx, 'Лёгкость · Энергия · Здоровье', p.x, p.y + r + 46, { size: 10.5, color: 'rgba(255,230,190,0.62)' });
+      } else if (!n.anonymous && n.name) {
+        const labelDist = 18 + Math.max(0, r - 8) * 1.8;
+        const anchor = labelAnchor(p.x, p.y, r, labelDist);
+        const alpha = tierAlpha(n._tier || 's', state.camera.scale, hovered);
+        drawTierLabel(ctx, n, anchor.x, anchor.y, alpha, state.camera.scale, 'rgba(255,255,255,0.95)');
+      }
+    },
+
+    nodeRadius(n) {
+      return n.isCenter ? 10 : (4 + nodeScale(n) * 5);
+    },
+  };
+
+  // =========================================================================
+  // 2. GALAXY — Галактика (те же дифракционные звёзды + спиральные рукава)
+  // =========================================================================
+  const galaxy = {
+    name: 'galaxy',
+    bgColor: '#09051a',
+
+    drawBackground(ctx, w, h, t) {
+      const dpr = currentDpr();
+      const bgKey = `galaxy_bg_${w}x${h}@${dpr}`;
+      let bg = _bgCache[bgKey];
+      if (!bg) {
+        const c = document.createElement('canvas');
+        c.width = Math.round(w * dpr);
+        c.height = Math.round(h * dpr);
+        const bctx = c.getContext('2d');
+        bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const g = bctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.75);
+        g.addColorStop(0, '#1d0f3a');
+        g.addColorStop(0.5, '#0a0519');
+        g.addColorStop(1, '#02010a');
+        bctx.fillStyle = g; bctx.fillRect(0, 0, w, h);
+
+        const field = cachedStarField(w, h, 'galaxy_field_v3', {
+          count: 300, maxR: 1.6,
+          color: a => `rgba(${200 + Math.random() * 55}, ${180 + Math.random() * 40}, 255, ${a * 0.5})`,
+          bigStars: 10,
+          bigColor: 'rgba(220, 200, 255, 0.85)',
+          twinkleCount: 40,
+        });
+        bctx.drawImage(field.canvas, 0, 0, w, h);
+
+        const nebulas = [
+          { x: 0.25, y: 0.35, r: 0.4, c1: 'rgba(180, 90, 220, 0.12)', c2: 'rgba(180, 90, 220, 0)' },
+          { x: 0.75, y: 0.55, r: 0.35, c1: 'rgba(110, 180, 255, 0.1)', c2: 'rgba(110, 180, 255, 0)' },
+          { x: 0.5, y: 0.5, r: 0.6, c1: 'rgba(230, 140, 210, 0.07)', c2: 'rgba(230, 140, 210, 0)' },
+        ];
+        for (const n of nebulas) {
+          const rg = bctx.createRadialGradient(n.x * w, n.y * h, 0, n.x * w, n.y * h, n.r * Math.min(w, h));
+          rg.addColorStop(0, n.c1); rg.addColorStop(1, n.c2);
+          bctx.fillStyle = rg; bctx.fillRect(0, 0, w, h);
+        }
+        bg = { canvas: c, twinkles: field.twinkles };
+        _bgCache[bgKey] = bg;
+      }
+      ctx.drawImage(bg.canvas, 0, 0, w, h);
+
+      // Мерцание — единственная динамика фона
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const tw of bg.twinkles) {
+        const alpha = 0.3 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2 + tw.seed));
+        const r = tw.r * (0.8 + 0.5 * Math.sin(t * 1.4 + tw.seed * 0.7));
+        ctx.fillStyle = `rgba(250, 230, 255, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(tw.x, tw.y, r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+
+    // Рукава галактики: статическая пыль рисуется ОДИН раз в офскрин-канвас,
+    // потом каждый кадр просто поворачивается и блитится. На бегущие импульсы оставляем
+    // небольшой цикл — их мало, и они анимированные.
+    drawPreLayer(ctx, t) {
+      const armCount = 4;
+      const spiralTwist = 0.85;
+      const rotation = t * 0.03;
+
+      // Кэш пыли рукавов
+      const dpr = currentDpr();
+      const dustKey = `galaxy_dust@${dpr}`;
+      let dust = _bgCache[dustKey];
+      if (!dust) {
+        const WORLD = 1500;                 // размер в мировых единицах (визуал не меняется)
+        const s = dpr * OVERSAMPLE;         // внутренний super-sampling для резкости при зуме
+        const c = document.createElement('canvas');
+        c.width = Math.round(WORLD * s);
+        c.height = Math.round(WORLD * s);
+        const dctx = c.getContext('2d');
+        dctx.setTransform(s, 0, 0, s, 0, 0);
+        dctx.translate(WORLD / 2, WORLD / 2);
+        for (let arm = 0; arm < armCount; arm++) {
+          const base = (arm / armCount) * TAU;
+          for (let seed = 0; seed < 80; seed++) {
+            const tt = seed / 80;
+            const rr = 120 + tt * 560;
+            const theta = base + tt * spiralTwist * Math.PI;
+            const jitter = Math.sin(seed * 7.13) * 16;
+            const nx = -Math.sin(theta), ny = Math.cos(theta);
+            const x = Math.cos(theta) * rr + nx * jitter;
+            const y = Math.sin(theta) * rr + ny * jitter;
+            const alpha = (1 - tt) * 0.5 + 0.1;
+            dctx.fillStyle = `rgba(210, 180, 255, ${alpha * 0.22})`;
+            dctx.beginPath(); dctx.arc(x, y, 1.4, 0, TAU); dctx.fill();
+          }
+        }
+        dust = { canvas: c, size: WORLD };
+        _bgCache[dustKey] = dust;
+      }
+
+      // Блитим кэш рукавов с поворотом — одно drawImage вместо сотен арок
+      ctx.save();
+      ctx.rotate(rotation);
+      ctx.drawImage(dust.canvas, -dust.size / 2, -dust.size / 2, dust.size, dust.size);
+      ctx.restore();
+
+      // Бегущие импульсы вдоль рукавов — их немного, можно динамически
+      for (let arm = 0; arm < armCount; arm++) {
+        const base = (arm / armCount) * TAU + rotation;
+        const flow = ((t * 0.18) + arm * 0.25) % 1;
+        for (let k = 0; k < 4; k++) {
+          const tt = (flow + k * 0.25) % 1;
+          const rr = 120 + tt * 560;
+          const theta = base + tt * spiralTwist * Math.PI;
+          const x = Math.cos(theta) * rr;
+          const y = Math.sin(theta) * rr;
+          ctx.fillStyle = `rgba(255, 225, 255, ${(1 - tt) * 0.9})`;
+          ctx.beginPath(); ctx.arc(x, y, 2.2, 0, TAU); ctx.fill();
+        }
+      }
+    },
+
+    drawLink(ctx, src, tgt, t, state) {
+      // Перформанс: при 500+ ветвей рисовать линии и пульсы каждый кадр — тяжело.
+      // Связи L1→L2 визуально выражены через близость планет к звезде, явные линии не нужны.
+      // Сохраняем сигнатуру, но возвращаемся сразу.
+      return;
+    },
+
+    drawNode(ctx, n, t, state) {
+      const p = state.positions.get(n.id);
+      const hovered = state.hoveredId === n.id;
+
+      if (n.isCenter) {
+        const r = 16 + Math.sin(t * 1.1) * 2;
+        const sprite = getDiffractionSprite('galaxy_center', {
+          referenceCoreR: 22,
+          spikeLen: 22 * 10,
+          coreColor: '#ffffff',
+          glowColor: 'rgba(255, 200, 250, 0.95)',
+          spikeWidth: 22 * 0.65,
+        });
+        drawStarSprite(ctx, sprite, p.x, p.y, r);
+        // Лёгкие лучи вокруг
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = 'rgba(255, 220, 255, 0.35)';
+        ctx.lineWidth = 1.1;
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * TAU + t * 0.08;
+          const r1 = r * 2.2, r2 = r * 3.5 + Math.sin(t * 2 + i) * 4;
+          ctx.beginPath();
+          ctx.moveTo(p.x + Math.cos(a) * r1, p.y + Math.sin(a) * r1);
+          ctx.lineTo(p.x + Math.cos(a) * r2, p.y + Math.sin(a) * r2);
+          ctx.stroke();
+        }
+        ctx.restore();
+        // «Физикл» — приоритетный текст: компенсируем zoom без верхнего предела,
+        // чтобы при zoom-out надпись сохраняла читаемый размер на экране.
+        // (Для остальных имён cap есть в TIER_CONFIG, чтобы не раздувались.)
+        const camScale = Math.max(0.25, state.camera.scale);
+        const brandSize   = Math.max(22, 24 / camScale);
+        const taglineSize = Math.max(14, 16 / camScale);
+        const brandOffset = r + brandSize * 1.6;
+        const tagOffset1  = brandOffset + brandSize * 1.2;
+        const tagOffset2  = tagOffset1 + taglineSize * 1.35;
+
+        // Мягкая подложка: усиливается при zoom-out, чтобы «Физикл» оставался
+        // приоритетным даже когда вокруг другие звёзды/имена.
+        // На fit-зуме (~0.6–0.8) подложка едва заметна, на сильном zoom-in — почти невидима.
+        const bgStrength = Math.max(0, Math.min(1, (0.95 - camScale) / 0.55));
+        if (bgStrength > 0.03) {
+          const padX = brandSize * 4.6;
+          const padY = (brandSize * 1.4 + taglineSize * 2.7) * 0.62;
+          const cx = p.x;
+          const cy = p.y + (brandOffset + tagOffset2) / 2;
+          const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(padX, padY));
+          const a = 0.55 * bgStrength;
+          grad.addColorStop(0,    `rgba(8, 5, 22, ${a})`);
+          grad.addColorStop(0.55, `rgba(8, 5, 22, ${a * 0.55})`);
+          grad.addColorStop(1,    'rgba(8, 5, 22, 0)');
+          ctx.save();
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, padX, padY, 0, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        drawText(ctx, 'Физикл', p.x, p.y + brandOffset, {
+          size: brandSize, weight: 700, color: '#ffe6f6',
+          shadow: 'rgba(255,180,240,0.85)',
+        });
+        drawText(ctx, 'Твоя трансформация', p.x, p.y + tagOffset1, {
+          size: taglineSize, weight: 500, color: 'rgba(255,240,252,0.95)',
+          shadow: bgStrength > 0.2 ? 'rgba(0,0,0,0.7)' : null,
+        });
+        drawText(ctx, 'становится импульсом для других', p.x, p.y + tagOffset2, {
+          size: taglineSize, weight: 500, color: 'rgba(255,240,252,0.95)',
+          shadow: bgStrength > 0.2 ? 'rgba(0,0,0,0.7)' : null,
+        });
+        return;
+      }
+
+      // Frustum culling — пропускаем то, чего не видно.
+      const vp = state.viewportWorld;
+      if (vp && (p.x < vp.x0 || p.x > vp.x1 || p.y < vp.y0 || p.y > vp.y1)) return;
+
+      // Размер звезды зависит от тира (XL/L крупнее) и hover.
+      const tier = n._tier || 's';
+      const baseR = n.anonymous
+        ? 3.4
+        : tier === 'xl' ? 13 : tier === 'l' ? 9 : tier === 'm' ? 6.5 : 5;
+      const breath = 1 + Math.sin(t * 1.2 + (n.id.charCodeAt(0) || 0) * 0.3) * 0.07;
+      const r = baseR * breath * (hovered ? 1.2 : 1);
+
+      const sprite = getDiffractionSprite(n.anonymous ? 'galaxy_l2' : 'galaxy_l1', {
+        referenceCoreR: 30,
+        spikeLen: 30 * 6,
+        coreColor: '#ffffff',
+        glowColor: n.anonymous ? 'rgba(220, 200, 255, 0.82)' : 'rgba(255, 225, 255, 0.92)',
+        spikeWidth: 30 * 0.55,
+      });
+      drawStarSprite(ctx, sprite, p.x, p.y, r);
+
+      // Анонимные ветви — без подписи.
+      if (n.anonymous || !n.name) return;
+
+      // Подпись по тиру (XL/L при fit-zoom, M/S при zoom-in).
+      const scale = state.camera.scale;
+      const alpha = tierAlpha(tier, scale, hovered);
+      if (alpha <= 0.02) return;
+
+      // Подпись стоит ЗА орбитой анонимных детей (наружу от центра),
+      // чтобы текст не пересекал их свечение и сами имена соседних узлов.
+      const hasKids = n.children && n.children.length > 0;
+      const orbitR = !hasKids ? 0
+        : tier === 'xl' ? 95
+        : tier === 'l'  ? 78
+        : tier === 'm'  ? 62
+        : 48;
+      const childGlow = hasKids ? 24 : 0;
+      const labelDist = Math.max(28, orbitR + childGlow + 14);
+      const anchor = labelAnchor(p.x, p.y, r, labelDist);
+      drawTierLabel(ctx, n, anchor.x, anchor.y, alpha, scale, 'rgba(255, 235, 255, 0.95)');
+    },
+
+    nodeRadius(n) {
+      if (n.isCenter) return 18;
+      if (n.anonymous) return 3.4;
+      const tier = n._tier || 's';
+      return tier === 'xl' ? 13 : tier === 'l' ? 9 : tier === 'm' ? 6.5 : 5;
+    },
+  };
+
+  window.SKINS = { stars, galaxy };
+})();
+
+</script>
+  <script>
+// Главное приложение: canvas, камера, цикл анимации, переключатель оболочек, ховер.
+
+(function () {
+  const DATA = window.DATA;
+  const G = DATA.graph;
+  const SKINS = window.SKINS;
+  const LAYOUTS = window.LAYOUTS;
+
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const tooltip = document.getElementById('tooltip');
+
+  let dpr = Math.max(1, window.devicePixelRatio || 1);
+  let W = 0, H = 0;
+
+  // ——— Состояние приложения ———
+  const state = {
+    currentSkin: 'galaxy',
+    prevSkin: null,
+    transitionT: 1, // 1 = полностью currentSkin, 0 = только что переключились
+    transitionDuration: 1.0,
+    positions: new Map(), // интерполированные позиции в world-space
+
+    // Камера
+    camera: { x: 0, y: 0, scale: 1 },
+    targetScale: 1,
+
+    // Взаимодействие
+    isDragging: false,
+    dragLast: null,
+    hoveredId: null,
+
+    // Анимация
+    timeStart: performance.now() / 1000,
+    time: 0,
+  };
+
+  // ——— Ресайз canvas под экран + DPR ———
+  function resize() {
+    dpr = Math.max(1, window.devicePixelRatio || 1);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Подгоняем начальный zoom, чтобы граф помещался
+    const fit = Math.min(W, H) / 1200;
+    state.camera.scale = fit;
+    state.targetScale = fit;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ——— Стартовые позиции ———
+  function initPositions() {
+    for (const n of G.nodes) {
+      const p = LAYOUTS[state.currentSkin][n.id];
+      state.positions.set(n.id, { x: p.x, y: p.y });
+    }
+  }
+  initPositions();
+
+  // ——— Обновление интерполированных позиций во время перехода оболочек ———
+  function updatePositions(dt) {
+    if (state.transitionT >= 1) {
+      // Уже на целевой оболочке — фиксируем позиции
+      const target = LAYOUTS[state.currentSkin];
+      for (const n of G.nodes) {
+        state.positions.set(n.id, { x: target[n.id].x, y: target[n.id].y });
+      }
+      return;
+    }
+    state.transitionT = Math.min(1, state.transitionT + dt / state.transitionDuration);
+    // Ease in-out (cubic)
+    const ease = state.transitionT < 0.5
+      ? 4 * state.transitionT ** 3
+      : 1 - Math.pow(-2 * state.transitionT + 2, 3) / 2;
+
+    const from = LAYOUTS[state.prevSkin];
+    const to = LAYOUTS[state.currentSkin];
+    for (const n of G.nodes) {
+      const a = from[n.id], b = to[n.id];
+      state.positions.set(n.id, {
+        x: a.x + (b.x - a.x) * ease,
+        y: a.y + (b.y - a.y) * ease,
+      });
+    }
+  }
+
+  // ——— Трансформ камеры ———
+  function applyCamera(ctx) {
+    ctx.translate(W / 2 + state.camera.x, H / 2 + state.camera.y);
+    ctx.scale(state.camera.scale, state.camera.scale);
+  }
+
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - W / 2 - state.camera.x) / state.camera.scale,
+      y: (sy - H / 2 - state.camera.y) / state.camera.scale,
+    };
+  }
+
+  // ——— Главный цикл рендера ———
+  let lastTime = performance.now() / 1000;
+  function frame(now) {
+    const nowS = now / 1000;
+    const dt = Math.min(0.05, nowS - lastTime);
+    lastTime = nowS;
+    state.time = nowS - state.timeStart;
+
+    updatePositions(dt);
+
+    // Плавный зум к цели
+    state.camera.scale += (state.targetScale - state.camera.scale) * 0.12;
+
+    // Frustum-bounds в world-space — используется skin'ами для пропуска
+    // невидимых узлов (огромный выигрыш при 900+ узлах).
+    const margin = 80;
+    state.viewportWorld = {
+      x0: (-W / 2 - state.camera.x) / state.camera.scale - margin,
+      y0: (-H / 2 - state.camera.y) / state.camera.scale - margin,
+      x1: ( W / 2 - state.camera.x) / state.camera.scale + margin,
+      y1: ( H / 2 - state.camera.y) / state.camera.scale + margin,
+    };
+
+    // Определяем, какая оболочка рисовать.
+    // Во время перехода рендерим обе оболочки с кросс-фейдом.
+    ctx.clearRect(0, 0, W, H);
+
+    const curSkin = SKINS[state.currentSkin];
+    const prevSkin = state.prevSkin ? SKINS[state.prevSkin] : null;
+    const t = state.time;
+
+    // — Фон: кросс-фейд между старой и новой оболочкой —
+    if (prevSkin && state.transitionT < 1) {
+      ctx.save();
+      ctx.globalAlpha = 1 - state.transitionT;
+      prevSkin.drawBackground(ctx, W, H, t, state);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = state.transitionT;
+      curSkin.drawBackground(ctx, W, H, t, state);
+      ctx.restore();
+    } else {
+      curSkin.drawBackground(ctx, W, H, t, state);
+    }
+
+    // — World-space —
+    ctx.save();
+    applyCamera(ctx);
+
+    // Pre-layer (например, волны у ripples, рукава у galaxy)
+    if (prevSkin && state.transitionT < 1 && prevSkin.drawPreLayer) {
+      ctx.save();
+      ctx.globalAlpha = 1 - state.transitionT;
+      prevSkin.drawPreLayer(ctx, t, state);
+      ctx.restore();
+    }
+    if (curSkin.drawPreLayer) {
+      ctx.save();
+      ctx.globalAlpha = prevSkin ? state.transitionT : 1;
+      curSkin.drawPreLayer(ctx, t, state);
+      ctx.restore();
+    }
+
+    // Связи
+    for (const l of G.links) {
+      curSkin.drawLink(ctx, l.source, l.target, t, state);
+    }
+
+    // Узлы (центр рисуем последним, чтобы был поверх)
+    const sortedNodes = [...G.nodes].sort((a, b) => (a.isCenter ? 1 : 0) - (b.isCenter ? 1 : 0));
+    for (const n of sortedNodes) {
+      curSkin.drawNode(ctx, n, t, state);
+    }
+
+    ctx.restore();
+
+    // Post-layer (если есть)
+    if (curSkin.postOverlay) {
+      curSkin.postOverlay(ctx, W, H, t, state);
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // Устанавливаем фон под оболочку галактики
+  document.body.style.background = SKINS[state.currentSkin].bgColor;
+
+  // ——— Зум колесом мыши ———
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = Math.exp(-e.deltaY * 0.0015);
+    zoomAt(e.clientX, e.clientY, factor);
+  }, { passive: false });
+
+  function zoomAt(sx, sy, factor) {
+    const worldBefore = screenToWorld(sx, sy);
+    state.camera.scale *= factor;
+    state.targetScale = state.camera.scale;
+    const worldAfter = screenToWorld(sx, sy);
+    state.camera.x += (worldAfter.x - worldBefore.x) * state.camera.scale;
+    state.camera.y += (worldAfter.y - worldBefore.y) * state.camera.scale;
+  }
+
+  // ——— Единая модель жестов через pointer events ———
+  // Исключаем конфликты touch↔pointer, которые раньше вызывали «прыжки».
+  const activePointers = new Map(); // pointerId -> {x, y}
+  let pinchState = null; // {dist, midX, midY, scale, camX, camY}
+
+  function startPinch() {
+    const pts = [...activePointers.values()];
+    const dx = pts[1].x - pts[0].x;
+    const dy = pts[1].y - pts[0].y;
+    pinchState = {
+      dist: Math.max(1, Math.hypot(dx, dy)),
+      midX: (pts[0].x + pts[1].x) / 2,
+      midY: (pts[0].y + pts[1].y) / 2,
+      scale: state.camera.scale,
+      camX: state.camera.x,
+      camY: state.camera.y,
+    };
+    state.isDragging = false;
+    canvas.classList.remove('grabbing');
+    hideTooltip();
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 1) {
+      state.isDragging = true;
+      state.dragLast = { x: e.clientX, y: e.clientY };
+      canvas.classList.add('grabbing');
+    } else if (activePointers.size === 2) {
+      startPinch();
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const tracked = activePointers.has(e.pointerId);
+    if (tracked) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Двухпальцевый жест: зум + пан от исходной середины.
+    if (activePointers.size >= 2 && pinchState) {
+      const pts = [...activePointers.values()].slice(0, 2);
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const newScale = Math.max(0.05, Math.min(20, pinchState.scale * (d / pinchState.dist)));
+
+      // Точка мира под исходной серединой в момент начала жеста
+      const worldX = (pinchState.midX - W / 2 - pinchState.camX) / pinchState.scale;
+      const worldY = (pinchState.midY - H / 2 - pinchState.camY) / pinchState.scale;
+
+      state.camera.scale = newScale;
+      state.targetScale = newScale;
+      state.camera.x = midX - W / 2 - worldX * newScale;
+      state.camera.y = midY - H / 2 - worldY * newScale;
+      return;
+    }
+
+    // Одиночное панорамирование.
+    if (tracked && state.isDragging && activePointers.size === 1) {
+      state.camera.x += e.clientX - state.dragLast.x;
+      state.camera.y += e.clientY - state.dragLast.y;
+      state.dragLast = { x: e.clientX, y: e.clientY };
+      return;
+    }
+
+    // Ховер (только для мыши, когда ничего не зажато).
+    if (e.pointerType === 'mouse' && activePointers.size === 0) {
+      updateHover(e.clientX, e.clientY);
+    }
+  });
+
+  function endPointer(e) {
+    activePointers.delete(e.pointerId);
+
+    if (activePointers.size < 2) pinchState = null;
+
+    if (activePointers.size === 0) {
+      state.isDragging = false;
+      canvas.classList.remove('grabbing');
+    } else if (activePointers.size === 1) {
+      const [remaining] = activePointers.values();
+      state.dragLast = { x: remaining.x, y: remaining.y };
+      state.isDragging = true;
+    }
+  }
+
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'mouse') {
+      state.hoveredId = null;
+      hideTooltip();
+    }
+  });
+
+  function updateHover(sx, sy) {
+    const world = screenToWorld(sx, sy);
+    let best = null;
+    let bestDist = Infinity;
+    const skin = SKINS[state.currentSkin];
+    for (const n of G.nodes) {
+      // Анонимные ветви не ловят hover — у них нечего показывать в тултипе.
+      if (n.anonymous) continue;
+      const p = state.positions.get(n.id);
+      const dx = world.x - p.x, dy = world.y - p.y;
+      const d = Math.hypot(dx, dy);
+      const r = Math.max(skin.nodeRadius(n) * 1.3 + 4, 16 / state.camera.scale);
+      if (d < r && d < bestDist) {
+        best = n;
+        bestDist = d;
+      }
+    }
+    if (best) {
+      if (state.hoveredId !== best.id) state.hoveredId = best.id;
+      showTooltip(best, sx, sy);
+    } else {
+      state.hoveredId = null;
+      hideTooltip();
+    }
+  }
+
+  // ——— Tooltip ———
+  function showTooltip(node, x, y) {
+    if (node.isCenter) {
+      tooltip.querySelector('.name').textContent = node.name;
+      tooltip.querySelector('.meta').textContent = 'Центр сети';
+      tooltip.querySelector('.relation').textContent = node.tagline || '';
+    } else {
+      tooltip.querySelector('.name').textContent = node.name;
+      tooltip.querySelector('.meta').textContent = '';
+      tooltip.querySelector('.relation').textContent = '';
+    }
+    // Позиционирование: не вываливаемся за экран
+    tooltip.style.left = x + 'px';
+    tooltip.style.top = y + 'px';
+    tooltip.classList.add('visible');
+  }
+  function hideTooltip() { tooltip.classList.remove('visible'); }
+
+  // ——— Таймер до закрытия набора (00:00 11 мая 2026, МСК = UTC+3) ———
+  const DEADLINE_MS = Date.parse('2026-05-11T00:00:00+03:00');
+  const counterPanel = document.getElementById('counterPanel');
+  const timerLabel = document.getElementById('timerLabel');
+  const tDays = document.getElementById('tDays');
+  const tHours = document.getElementById('tHours');
+  const tMins = document.getElementById('tMins');
+  const tSecs = document.getElementById('tSecs');
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function updateTimer() {
+    const diff = DEADLINE_MS - Date.now();
+    if (diff <= 0) {
+      tDays.textContent = '00';
+      tHours.textContent = '00';
+      tMins.textContent = '00';
+      tSecs.textContent = '00';
+      timerLabel.textContent = 'Набор закрыт';
+      counterPanel.classList.add('is-closed');
+      return false;
+    }
+    const days = Math.floor(diff / 86400000);
+    const hours = Math.floor((diff % 86400000) / 3600000);
+    const mins = Math.floor((diff % 3600000) / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    tDays.textContent = pad2(days);
+    tHours.textContent = pad2(hours);
+    tMins.textContent = pad2(mins);
+    tSecs.textContent = pad2(secs);
+    return true;
+  }
+
+  updateTimer();
+  const timerInterval = setInterval(() => {
+    if (!updateTimer()) clearInterval(timerInterval);
+  }, 1000);
+
+})();
+
+</script>
+</body>
+</html>
